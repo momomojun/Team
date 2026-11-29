@@ -337,3 +337,96 @@ def test_places_inside_a_known_park_are_not_other_parks():
     assert place_in_parks("Hurricane Ridge", ["olym"]) and place_in_parks("飓风岭", ["olym"])
     assert not place_in_parks("Petrified Forest", ["olym"]) and not place_in_parks("Zion", ["olym"])
     assert not place_in_parks("Hurricane Ridge", ["yose"])
+
+
+# ---------- 11-27 口语英文实测（staging 0.7.2 + Gemini，14 段对话）发现的 ----------
+@pytest.mark.parametrize("spans, expected", [
+    (["two kids (4 and 7) plus a stroller"], {"youngestKid": 4, "stroller": True}),
+    (["my 4 and 7 year olds"], {"youngestKid": 4}),
+    (["kids, 5 & 9"], {"youngestKid": 5}),
+    (["a 6 y/o"], {"youngestKid": 6}),
+    (["kids for 5 days"], {"_kidAgeUnknown": True}),  # 5 是天数，不是年龄
+])
+def test_read_party_casual_english(spans, expected):
+    assert party(*spans) == expected
+
+
+@pytest.mark.parametrize("span, days", [("maybe 4ish days", 4), ("4-ish days", 4), ("a long weekend", 3)])
+def test_parse_days_casual_english(span, days):
+    assert parse_days(span) == days
+
+
+@pytest.mark.parametrize("span, date", [
+    ("over thanksgiving 2026", (2026, 11, 26)), ("memorial day weekend 2027", (2027, 5, 29)), ("labor day 2027", (2027, 9, 4)),  # 长周末从周六开始
+    ("christmas 2026", (2026, 12, 24)), ("new years eve 2026", (2026, 12, 31)), ("fourth of july 2027", (2027, 7, 4)), ("2027年感恩节", (2027, 11, 25)),
+    # 没写年份的节日、上中下旬照旧（holdout-v1 的 H07、H08 要先追问，H09“6月底”只算月份）
+    ("christmas", None), ("国庆节", None), ("late june 2027", (2027, 6, None)), ("2027年6月底", (2027, 6, None)),
+])
+def test_expand_date_words(span, date):
+    from nps_copilot.dates import expand_date_words
+    found, _ = parse_date_spans([expand_date_words(span, dt.date(2026, 11, 27))])
+    assert ((found[0].year, found[0].month, found[0].day) if found else None) == date
+
+
+def test_month_with_the_nth_day(make_intake):
+    """“early Oct 2027 starting the 4th”：原来只读到 10 月、按 15 号排"""
+    from conftest import extraction
+    intake = make_intake(extraction(parks=["Arches"], dates=["early Oct 2027 starting the 4th"], duration="3 days", origin="SLC", preferences=["relaxed"]))
+    turn = intake.step("Arches, 3 days, early Oct 2027 starting the 4th, flying into SLC, relaxed")
+    assert turn.status == "ready" and turn.request["startDate"] == "2027-10-04"
+
+
+def test_holiday_becomes_a_start_date(make_intake):
+    from conftest import extraction
+    intake = make_intake(extraction(parks=["Big Bend"], dates=["over thanksgiving 2026"], duration="4 days", origin="ELP", preferences=["moderate"]))
+    turn = intake.step("big bend over thanksgiving 2026, 4 days, flying into el paso, moderate")
+    assert turn.status == "ready" and turn.request["startDate"] == "2026-11-26"
+
+
+def test_closest_airport(make_intake):
+    """“flying in from wherever's closest”：用这座公园的第一个常用机场，不再反复问"""
+    from conftest import extraction
+    intake = make_intake(extraction(parks=["Chiricahua"], dates=["march 10 2027"], duration="5 days", origin="wherever's closest", preferences=["chill"]))
+    turn = intake.step("chiricahua, 5 days, flying in from wherever's closest, starting march 10 2027, chill")
+    assert turn.status == "ready" and turn.request["origin"] == {"airport": "TUS"}
+    airports = [{"en": "Tucson (TUS)", "value": "TUS"}, {"en": "Phoenix (PHX)", "value": "PHX"}]
+    assert pick_option("whichever's closest", airports)["value"] == "TUS"
+    assert pick_option("whatever's normal", PACE_OPTIONS)["value"] == "normal"  # 节奏的选项不按远近
+
+
+def test_go_hard_is_packed():
+    assert preference("go hard").pace.value == "packed"
+    assert preference("not too packed please").pace.value == "relaxed"
+
+
+def test_an_attraction_name_is_not_a_misspelled_park(make_intake):
+    """“angels landing”和 Channel Islands 有 0.62 像：原来反问“是不是海峡群岛”"""
+    from conftest import extraction
+    intake = make_intake(extraction(parks=["angels landing"]))
+    turn = intake.step("do i need a permit for angels landing or nah")
+    assert not (turn.question and turn.question.get("kind") == "confirm_park")
+    assert intake.parks.value == ["zion"] and not intake.unsupported  # 按景点所在的公园算，不说“没收录”
+
+
+@pytest.mark.parametrize("message, asking", [
+    ("can u plan me a road trip thru zion and bryce next month? leaving from vegas, like 5 days", False),
+    ("plan smth for glacier, late june 2027, 5 days from kalispell. we def wanna do going-to-the-sun road", False),
+    ("we're pretty outdoorsy and can handle long hikes. zion, 4 days. go hard", False),
+    ("thinking about yosemite in june 2027, maybe 4ish days? we'd fly into sfo", False),
+    ("my parents can't really walk much. grand canyon south rim, 3 days", False),
+    ("do i need a permit for angels landing or nah", True),
+    ("yo can I see the northern lights in any national park?", True),
+    ("Is Zion crowded in May", True), ("Zion good in May?", True), ("in this season, do you have any recommend?", True),
+    ("how far is it from LA to joshua tree", True), ("黄石好玩吗", True), ("推荐几个公园", True),
+])
+def test_english_question_detection(message, asking):
+    from nps_copilot import qa
+    assert qa.is_question(message) is asking
+
+
+def test_lodging_change_ignores_the_drive_home():
+    """3 天改 4 天：第 3 晚原来是开回机场（回程地只有中文名），不是换住处"""
+    from nps_copilot import writer
+    before = {"days": [{"day": 3, "lodging": {"id": "custom-destination-place", "kind": "endpoint", "nameZh": "盐湖城国际机场（SLC）", "nameEn": "盐湖城国际机场（SLC）"}}]}
+    after = {"days": [{"day": 3, "lodging": {"id": "cany-stay-yurts", "kind": "option", "nameZh": "蒙古包", "nameEn": "Yurts"}}]}
+    assert writer.lodging_changes(before, after, zh=False) == []

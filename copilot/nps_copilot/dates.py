@@ -111,6 +111,44 @@ def parse_date_spans(spans: list[str]) -> tuple[list[DateParts], list[str]]:
     return found, unread
 
 
+# ---------- 口语里的日期（11-27 口语英文实测）：节日、上中下旬 ----------
+def _nth_weekday(year: int, month: int, weekday: int, n: int) -> dt.date:
+    """某月第 n 个星期几（n = -1 是最后一个）"""
+    if n > 0:
+        first = dt.date(year, month, 1)
+        return first + dt.timedelta(days=(weekday - first.weekday()) % 7 + 7 * (n - 1))
+    last = dt.date(year, month, calendar.monthrange(year, month)[1])
+    return last - dt.timedelta(days=(last.weekday() - weekday) % 7)
+
+
+# 出发日按“过节那几天出去玩”算：感恩节当天（周四）、Memorial Day / Labor Day 的长周末从周六开始、圣诞前一天、跨年前一天
+HOLIDAYS = [
+    (re.compile(r"thanks ?giving|感恩节", re.I), lambda y: _nth_weekday(y, 11, 3, 4)),
+    (re.compile(r"memorial day|阵亡将士纪念日", re.I), lambda y: _nth_weekday(y, 5, 0, -1) - dt.timedelta(days=2)),
+    (re.compile(r"labou?r day(?! *in)|美国劳工节", re.I), lambda y: _nth_weekday(y, 9, 0, 1) - dt.timedelta(days=2)),
+    (re.compile(r"christmas eve|平安夜", re.I), lambda y: dt.date(y, 12, 24)),
+    (re.compile(r"christmas|xmas|圣诞", re.I), lambda y: dt.date(y, 12, 24)),
+    (re.compile(r"new year'?s eve|跨年", re.I), lambda y: dt.date(y, 12, 31)),
+    (re.compile(r"new year'?s day|元旦", re.I), lambda y: dt.date(y, 1, 1)),
+    (re.compile(r"new year'?s?(?! *day)", re.I), lambda y: dt.date(y, 12, 30)),
+    (re.compile(r"independence day|fourth of july|july fourth", re.I), lambda y: dt.date(y, 7, 4)),
+    (re.compile(r"国庆(?:节|假期|长假)?", re.I), lambda y: dt.date(y, 10, 1)),
+]
+def expand_date_words(text: str, reference: dt.date) -> str:
+    """写了年份的节日换成具体日子：“over thanksgiving 2026”→“November 26, 2026”。
+    没写年份的照旧不认、去追问（holdout-v1 的 H07 圣诞、H08 国庆按设计要先问）；“6月底”“late june”照旧只算月份（H09）"""
+    for pattern, when in HOLIDAYS:
+        match = pattern.search(text)
+        year_match = re.search(r"(?<!\d)(20\d{2})(?!\d)\s*年?", text) if match else None
+        if not match or not year_match:
+            continue
+        day = when(int(year_match.group(1)))
+        text = text[:year_match.start()] + " " + text[year_match.end():]
+        match = pattern.search(text)
+        return text[:match.start()] + f"{calendar.month_name[day.month]} {day.day}, {day.year}" + text[match.end():]
+    return text
+
+
 def merge(previous: DateParts | None, new: DateParts) -> DateParts:
     """后来补充的日期和前面说的合起来：先说“2027年12月”再说“12月19日”，年份留着（V3 实验里会丢）"""
     if previous is None:
@@ -135,7 +173,8 @@ def next_occurrence(month: int, day: int, reference: dt.date) -> dt.date | None:
     return None
 
 
-DAYS_RE = re.compile(r"(?<!第)(\d+|" + ZH_NUMBER + r"|" + "|".join(EN_NUMBERS) + r")\s*(?:个)?\s*(天|days?\b|晚|夜|nights?\b)", re.I)
+# “4ish days”“4-ish days”（11-27 口语英文）：ish 是“左右”，按 4 天
+DAYS_RE = re.compile(r"(?<!第)(\d+|" + ZH_NUMBER + r"|" + "|".join(EN_NUMBERS) + r")(?:\s*-?\s*ish)?\s*(?:个)?\s*(天|days?\b|晚|夜|nights?\b)", re.I)
 # 台湾、香港常说“玩五日”“三日游”：“日”也是天数，但不能把日期（6月5日、1日到5日）当成天数
 DAYS_RI = re.compile(r"(?<![第月号\d零一二两三四五六七八九十到至~\-–—])(\d+|" + ZH_NUMBER + r")\s*(?:个)?\s*日(?![本程期子])")
 WEEK_RE = re.compile(r"(?<!第)(\d+|[一二两三]|a|one|two|three)\s*(?:个)?\s*(周|星期|礼拜|weeks?\b)", re.I)
@@ -150,6 +189,9 @@ def parse_days(span: str | None) -> int | None:
     # “3-7天”“三到五天”“3 to 5 days”：没说定，不替用户挑
     if re.search(r"(\d+|" + ZH_NUMBER + r")\s*(?:-|–|—|~|～|到|至|\bto\b|\bor\b|或)\s*(\d+|" + ZH_NUMBER + r")\s*(?:个)?\s*(?:天|日|晚|夜|days?\b|nights?\b)", text, re.I):
         return None
+    # “a long weekend”：周五到周日，3 天
+    if re.search(r"\blong weekend\b|长周末", text, re.I) and not DAYS_RE.search(text) and not DAYS_RI.search(text):
+        return 3
     weeks = WEEK_RE.findall(text)
     if weeks and not DAYS_RE.search(text) and not DAYS_RI.search(text):
         token = weeks[0][0].lower()

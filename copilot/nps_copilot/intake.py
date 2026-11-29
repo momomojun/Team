@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import catalog, prompts
-from .dates import EN_NUMBERS, ZH_NUMBER, zh_number, DAYS_RE, DAYS_RI, WEEK_RE, DateParts, date_range_days, merge, next_occurrence, parse_date_spans, parse_days, relative_date, relative_month
+from .dates import EN_NUMBERS, ZH_NUMBER, zh_number, DAYS_RE, DAYS_RI, WEEK_RE, DateParts, date_range_days, expand_date_words, merge, next_occurrence, parse_date_spans, parse_days, relative_date, relative_month
 from .knowledge import group_mention, group_parks, inside_place_name
 from .providers import Provider, ProviderError
 from .text import contains, normalize
@@ -86,9 +86,26 @@ def no(text: str) -> bool:
     return bool(NO_START.match(text)) and not yes(text)
 
 
+def attraction_park(span: str) -> str | None:
+    """这个叫法正好是某个景点的名字（“angels landing”“天使降临”）：返回它所在的公园"""
+    core = normalize(span).lower().strip(" .,?!，。？")
+    if len(core) < 2:
+        return None
+    for item in catalog.attractions():
+        if core in (normalize(item["nameEn"]).lower(), normalize(item["nameZh"]).lower()):
+            return item["park"]
+    return None
+
+
+# “wherever's closest”“the nearest one”“离得最近的”：选项是按远近排的（机场按开车时间），选第一个
+CLOSEST = re.compile(r"closest|nearest|最近的|离.{0,6}最近", re.I)
+
+
 def pick_option(text: str, options: list[dict]) -> dict | None:
     """“2”“第二种”“我选第2个”“选适中”“the second one” → 对应的选项；对不上是 None"""
     stripped = normalize(text).lower()
+    if CLOSEST.search(stripped) and options and any(len(str(option.get("en", ""))) and "(" in str(option.get("en", "")) for option in options):
+        return options[0]
     match = re.search(r"(?:第|选|^|\s)(\d)(?:个|种|项|号)?(?:\b|$)", stripped) or re.search(r"第\s*(\d)", stripped)
     index = None
     if match:
@@ -479,6 +496,9 @@ class Intake:
         match = catalog.similar(said, catalog.parks())
         if not match or match[0] in known or self.pending:
             return False
+        # 说的是一个景点（“angels landing”像 Channel Islands，11-27 口语英文实测反问了“是不是海峡群岛”）：不是打错的公园
+        if attraction_park(said):
+            return False
         self.pending = {"kind": "confirm_park", "code": match[0], "said": said.strip()}
         return True
 
@@ -508,6 +528,13 @@ class Intake:
             if codes and place_in_parks(span, codes):
                 # 模型把公园里的地方当成了公园（11-22 Gemini：“Keep the coast, the rainforest and Hurricane Ridge on separate days”
                 # 把 the coast、the rainforest、Hurricane Ridge 放进了公园，再把 the rainforest 当成石化林反问）：公园已经认出来了，悄悄跳过
+                continue
+            home = attraction_park(span)
+            if home:
+                # 模型把景点放进了公园（“do i need a permit for angels landing”，11-27 口语英文：先是反问“是不是海峡群岛”，
+                # 改了以后又说“没收录 angels landing”）：按这个景点所在的公园算
+                if home not in codes:
+                    codes.append(home)
                 continue
             if catalog.find_all(span, catalog.airports()):
                 # 模型把城市放进了公园（“2027年4月10日纳什维尔进出，猛犸洞2天”）：是机场城市，出发地还没有就当出发地
@@ -574,8 +601,14 @@ class Intake:
 
     def _read_dates(self, spans: list[str], message: str) -> int | None:
         """读日期；返回日期范围算出来的天数（“6月1日到6月5日”是 5），没有范围是 None"""
+        # 写了年份的节日先换成具体日子（“over thanksgiving 2026”）。
+        # “early Oct 2027 starting the 4th”：说了月份，日子另外写成“the 4th”（11-27 口语英文，原来排成了 10 月 15 日）
+        nth = re.search(r"\b(?:on |starting |from )?the (\d{1,2})(?:st|nd|rd|th)\b(?! of)", normalize(" ".join([*spans, message])), re.I)
+        spans = [expand_date_words(normalize(span), self.reference) for span in spans]
         found, _ = parse_date_spans(spans)
         joined = normalize(" ".join(spans))
+        if nth and len(found) == 1 and found[0].month is not None and found[0].day is None and 1 <= int(nth.group(1)) <= 31:
+            found[0].day = int(nth.group(1))
         if not found and self._read_relative_date(joined):
             return None
         if not found:
@@ -633,6 +666,12 @@ class Intake:
         return range_days
 
     def _read_place(self, role: str, span: str) -> None:
+        # “flying in from wherever's closest”“离得最近的机场”：用这座公园的第一个常用机场（按开车时间排的）
+        if CLOSEST.search(normalize(span)) and self.parks.value:
+            airports = catalog.parks()[self.parks.value[0]].airports
+            if airports:
+                setattr(self, role, Field({"airport": airports[0]}, "user", span))
+                return
         hits = catalog.find_all(span, catalog.airports())
         if len(hits) == 1:
             setattr(self, role, Field({"airport": hits[0][0]}, "user", span))
@@ -650,7 +689,13 @@ class Intake:
             self.party["seniors"] = not negated
         from .dates import EN_NUMBERS, zh_number
         words = "|".join(sorted(EN_NUMBERS, key=len, reverse=True))
-        ages = re.findall(r"(\d{1,2}|[一二两三四五六七八九十]+|" + words + r")\s*(?:岁|周岁|-? ?years?-? ?olds?|yo\b)", text, re.I)
+        ages = re.findall(r"(\d{1,2}|[一二两三四五六七八九十]+|" + words + r")\s*(?:岁|周岁|-? ?(?:years?|yrs?)-? ?olds?|y/?o\b)", text, re.I)
+        # “kids (4 and 7)”“two kids, 4 & 7”“my 4 and 7 year olds”（11-27 口语英文：原来只认“4 years old”，又问了一遍几岁，排的时候孩子也丢了）
+        not_age = r"(?!\s*(?:days?|nights?|weeks?|hours?|hrs?|miles?|mi\b|km|am\b|pm\b|天|晚|号|日))"
+        for group in re.finditer(r"(?:kids?|children|boys?|girls?|sons?|daughters?|little ones)\s*[(,:]?\s*((?:\d{1,2})(?:\s*(?:,|and|&|/)\s*\d{1,2})*)" + not_age + r"\s*(?:y/?o|yrs?|years?(?: old)?)?\s*\)?", text, re.I):
+            ages += re.findall(r"\d{1,2}", group.group(1))
+        for group in re.finditer(r"(\d{1,2})\s*(?:,|and|&)\s*(\d{1,2})\s*-? ?(?:years?|yrs?|y/?o)", text, re.I):
+            ages += [group.group(1), group.group(2)]
         for group in re.finditer(r"\b(?:aged?|ages)\s+((?:\d{1,2}|" + words + r")(?:\s*(?:,|and|&|or)\s*(?:\d{1,2}|" + words + r"))*)", text, re.I):
             ages += re.findall(r"\d{1,2}|" + words, group.group(1), re.I)
         values = [value for value in (zh_number(token) for token in ages) if value is not None and 0 <= value <= 17]
@@ -686,7 +731,7 @@ class Intake:
             pace = "relaxed"
         elif re.search(r"适中|普通|一般就行|正常|中等|balanced|moderate|normal", text, re.I):
             pace = "normal"
-        elif re.search(r"多看|紧凑|多去几个|尽量多|睇多啲|多睇|去多啲|see as much|packed|as many", text, re.I):
+        elif re.search(r"多看|紧凑|多去几个|尽量多|睇多啲|多睇|去多啲|see as much|packed|as many|go hard|hardcore|all[- ]out|full[- ]on|pack (it|them) in|cram", text, re.I):
             pace = "packed"
         if pace and not re.search(r"不想多看|别太紧凑", text):
             self.pace = Field(pace, "user", span)
