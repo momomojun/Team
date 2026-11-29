@@ -195,7 +195,9 @@ def lodging_changes(before: dict, after: dict, zh: bool) -> list[str]:
     changes = []
     for old, new in zip(before.get("days", []), after.get("days", [])):
         a, b = old.get("lodging"), new.get("lodging")
-        if a and b and a.get("id") != b.get("id") and b.get("kind") != "endpoint":
+        # 前后有一边是回程地（开回机场的那天，不是住处）的不算换住处：3 天改 4 天时第 3 晚原来是“开回盐湖城机场”，
+        # 英文回复里写成了“Night 3: 盐湖城国际机场（SLC）→ …”（回程地只有中文名，11-27 口语英文实测）
+        if a and b and a.get("id") != b.get("id") and "endpoint" not in (a.get("kind"), b.get("kind")):
             changes.append(f"第 {new['day']} 晚：{a['nameZh']} → {b['nameZh']}" if zh else f"Night {new['day']}: {a['nameEn']} → {b['nameEn']}")
     return changes
 

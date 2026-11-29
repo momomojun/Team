@@ -26,9 +26,16 @@ QA_SCHEMA = {
         "sources": {"type": "array", "maxItems": 5, "items": {"type": "integer", "minimum": 0, "maximum": 9}},
     },
 }
-QUESTION = re.compile(r"[?？]|吗|呢|么|怎|什么|啥|多远|多久|多长|多少|几|哪|如何|是否|能不能|可不可以|有没有|要不要|是不是|"
+QUESTION = re.compile(r"吗|呢|么|怎|什么|啥|多远|多久|多长|多少|几|哪|如何|是否|能不能|可不可以|有没有|要不要|是不是|"
                       r"介绍|讲讲|说说|聊聊|告诉我|推荐|"
-                      r"\b(what|when|where|which|who|why|how|is|are|can|could|do|does|should|will|tell me|describe|recommend|explain)\b", re.I)
+                      r"\b(what|when|where|which|who|why|how|tell me|describe|recommend|suggest|explain)\b", re.I)
+# 英文的 is、can、do、will 要在句首才是问句（“Is Zion open?”“yo can I see…”）。原来句子里任何地方出现都算，
+# “we can handle long hikes”“we def wanna do the road”“my parents can't walk much”都被当成提问，search agent 先抢着写一大段（11-27 口语英文实测）
+QUESTION_AUX = re.compile(r"(?:^|[.!?;,]\s*|\b(?:hey|hi|yo|so|ok|okay|also|btw|quick question)[,!]?\s+)(is|are|am|can|could|do|does|did|should|will|would|shall|any)\b(?!')", re.I)
+# “can u plan me…”“could you put together…”：是请你排，不是在问
+REQUEST = re.compile(r"\b(?:can|could|would|will)\s+(?:you|u|ya)\s+(?:please\s+|pls\s+|plz\s+)?(?:plan|make|build|put together|help|set up|create|map out|sort out|come up|do|book)\b", re.I)
+# “maybe 4ish days?”：问号挂在天数后面，是没说定，不是在问
+UNSURE_DAYS = re.compile(r"(?:days?|nights?|weeks?|天|晚)\s*[?？]", re.I)
 # 问的是行程里的景点整体（“这些景点好看吗”“哪个最值得去”）：把每一站的一句介绍也给模型
 ABOUT_TRIP = re.compile(r"这些|这几个|行程|安排的|排的|哪个|哪些|哪一个|最值得|值不值|好看|好玩|有意思|怎么样|these|which|worth|best", re.I)
 SNIPPET = 260
@@ -47,7 +54,14 @@ SKIPPED_Q = re.compile(r"没排|没去|没安排|没有排|没放|排不进|去�
 
 
 def is_question(message: str) -> bool:
-    return QUESTION.search(normalize(message)) is not None
+    text = normalize(message)
+    if QUESTION.search(text):
+        return True
+    request = REQUEST.search(text)
+    if QUESTION_AUX.search(text) and not request:
+        return True
+    marks = re.findall(r"[?？]", text)
+    return bool(marks) and not request and len(marks) > len(UNSURE_DAYS.findall(text))
 
 
 def travel_months(plan_text: str) -> str:
