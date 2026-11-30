@@ -1,12 +1,12 @@
 {
- "fetched": "2026-11-29",
+ "fetched": "2026-11-30",
  "parks": {
-  "yose": "2026-11-29",
-  "seki": "2026-11-29",
-  "crla": "2026-11-29",
-  "lavo": "2026-11-29",
-  "mora": "2026-11-29",
-  "grsm": "2026-11-29"
+  "yose": "2026-11-30",
+  "seki": "2026-11-30",
+  "crla": "2026-11-30",
+  "lavo": "2026-11-30",
+  "mora": "2026-11-30",
+  "grsm": "2026-11-30"
  },
  "closures": [
   {
@@ -279,9 +279,10 @@
    "segments": 1
   },
   {
-   "key": "grsm#Heintooga Ridge Road|Rich Mountain|Parsons Branch#2026-10-31#2027-05-01",
+   "key": "grsm#Kuwohi Road|Heintooga Ridge Road|Rich Mountain|Parsons Branch#2026-10-31#2027-05-01",
    "park": "grsm",
    "roadNames": [
+    "Kuwohi Road",
     "Heintooga Ridge Road",
     "Rich Mountain",
     "Parsons Branch"
@@ -295,11 +296,31 @@
    "roads": [],
    "attractions": [],
    "unmapped": [
+    "Kuwohi Road",
     "Heintooga Ridge Road",
     "Rich Mountain",
     "Parsons Branch"
    ],
-   "segments": 6
+   "segments": 8
+  },
+  {
+   "key": "grsm#Gatlinburg Bypass#2026-11-30#2026-12-02",
+   "park": "grsm",
+   "roadNames": [
+    "Gatlinburg Bypass"
+   ],
+   "from": "2026-11-30",
+   "until": "2026-12-02",
+   "untilVerified": false,
+   "impact": "some-lanes-closed",
+   "type": "work-zone",
+   "description": "The park is conducting single lane closures on the Gatlinburg Bypass from 8 a.m. to 5 p.m. Nov. 30 to Dec. 2 for hazard tree removal. Please follow all posted signage and drive with caution in work zones.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Gatlinburg Bypass"
+   ],
+   "segments": 2
   },
   {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
@@ -405,6 +426,25 @@
     "White River Road"
    ],
    "segments": 58
+  },
+  {
+   "key": "mora#Paradise Road#2026-11-30#2026-12-01",
+   "park": "mora",
+   "roadNames": [
+    "Paradise Road"
+   ],
+   "from": "2026-11-30",
+   "until": "2026-12-01",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "The gate at Longmire to Paradise is closed to support public safety.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Paradise Road"
+   ],
+   "segments": 4
   },
   {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
@@ -527,12 +567,21 @@
   {
    "park": "grsm",
    "roads": [
+    "Kuwohi Road",
     "Heintooga Ridge Road",
     "Rich Mountain",
     "Parsons Branch"
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
+  },
+  {
+   "park": "grsm",
+   "roads": [
+    "Gatlinburg Bypass"
+   ],
+   "from": "2026-11-30",
+   "description": "The park is conducting single lane closures on the Gatlinburg Bypass from 8 a.m. to 5 p.m. Nov. 30 to Dec. 2 for hazard tree removal. Please follow all posted signage and drive with caution in work zones."
   },
   {
    "park": "mora",
@@ -552,6 +601,14 @@
    ],
    "from": "2026-11-18",
    "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads."
+  },
+  {
+   "park": "mora",
+   "roads": [
+    "Paradise Road"
+   ],
+   "from": "2026-11-30",
+   "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
    "park": "seki",
