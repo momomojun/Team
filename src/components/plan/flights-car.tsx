@@ -161,7 +161,7 @@ export function FlightsCar({
     const stops = best.stops === 0 ? t.nonstop : fill(t.stops, { n: best.stops });
     return (
       <>
-        <span className="text-base font-medium text-ink tabular-nums">{fill(t.from, { price: money(best.price) })}</span>
+        <span className="font-serif text-[22px] leading-none text-ink tabular-nums lining-nums">{fill(t.from, { price: money(best.price) })}</span>
         {adults > 1 && <span className="ml-2 text-xs text-mute">{fill(t.perPerson, { price: money(best.price / adults) })}</span>}
         <span className="mt-0.5 block text-xs text-mute">
           {[best.airlines.slice(0, 2).join(" / "), stops, result?.priceLevel ? t.level[result.priceLevel] : null]
@@ -194,9 +194,9 @@ export function FlightsCar({
   return (
     <section id="plan-flights" className="scroll-mt-32">
       <h2 className="section-title">{t.title}</h2>
-      <p className="mt-2 text-xs leading-6 text-mute">{t.intro}</p>
+      <p className="mt-3 max-w-xl text-[13px] leading-6 text-ink-soft">{t.intro}</p>
 
-      <div className="mt-5 flex flex-wrap items-end gap-x-8 gap-y-4">
+      <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4 border-y border-line py-4">
         <label className="eyebrow text-mute">
           {t.mode}
           <select
@@ -261,17 +261,33 @@ export function FlightsCar({
           )}
 
           {mainQuery && arrive && leave && (
-            <div className="flex flex-wrap items-start justify-between gap-4 border border-line bg-paper px-4 py-3">
-              <div>
-                <p className="flex items-center gap-2 text-sm">
-                  <IconPlane className="text-mute" />
-                  {home} → {arrive.code} {arrive.city}
-                  {multiCity ? ` · ${leave.code} ${leave.city} → ${home}` : ` → ${home}`}
+            <div className="grid gap-5 border-l-2 border-clay-600 bg-paper-deep/70 px-5 py-5 sm:grid-cols-[1fr_auto] sm:items-end sm:px-6">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-4 gap-y-2 font-serif text-[clamp(1.9rem,3.4vw,2.6rem)] leading-none tabular-nums lining-nums">
+                  <span>{home}</span>
+                  <span aria-hidden className="flex items-center gap-2 text-clay-600">
+                    <span className="h-px w-8 bg-current opacity-60 sm:w-12" />
+                    <IconPlane className="text-base" />
+                    <span className="h-px w-8 bg-current opacity-60 sm:w-12" />
+                  </span>
+                  <span>{arrive.code}</span>
+                  {multiCity && (
+                    <>
+                      <span aria-hidden className="text-[0.6em] text-mute">·</span>
+                      <span>{leave.code}</span>
+                      <span aria-hidden className="h-px w-8 bg-clay-600/60" />
+                      <span>{home}</span>
+                    </>
+                  )}
+                </p>
+                <p className="mt-3 text-xs text-mute">
+                  {arrive.city}
+                  {multiCity ? ` · ${leave.city}` : ""}
                 </p>
                 {multiCity && <p className="mt-1 text-xs text-mute">{t.multiCity}</p>}
-                <div className="mt-2">{links(mainQuery)}</div>
+                <div className="mt-3">{links(mainQuery)}</div>
               </div>
-              <div className="text-right">{priceText(main) ?? <span className="text-xs text-mute">—</span>}</div>
+              <div className="sm:text-right">{priceText(main) ?? <span className="font-serif text-[22px] text-mute">—</span>}</div>
             </div>
           )}
 
@@ -290,7 +306,7 @@ export function FlightsCar({
 
           {compareGroups.map(({ park, rows }) => (
             <div key={park.code}>
-              <p className="text-xs tracking-[0.1em] text-ink-soft">
+              <p className="eyebrow text-clay-600">
                 {t.compare} · {park.nameZh}
               </p>
               <p className="mt-1 text-[11px] text-mute">{fill(t.compareHint, { park: park.nameZh, n: adults })}</p>
@@ -300,11 +316,11 @@ export function FlightsCar({
                   const result = priceOf(query);
                   const current = airport.code === arrive?.code || airport.code === leave?.code;
                   return (
-                    <li key={airport.code} className="flex flex-wrap items-start justify-between gap-3 py-2.5 text-sm">
+                    <li key={airport.code} className="flex flex-wrap items-start justify-between gap-3 py-3.5 text-sm">
                       <div className="min-w-0">
-                        <p>
-                          <span className="font-medium tabular-nums">{airport.code}</span>
-                          <span className="ml-2">{airport.nameZh}</span>
+                        <p className="flex flex-wrap items-baseline gap-x-2.5">
+                          <span className="font-serif text-[20px] leading-6 tabular-nums lining-nums">{airport.code}</span>
+                          <span>{airport.nameZh}</span>
                           {current && fromTrip && (
                             <span className="ml-2 border border-clay-600/40 px-1.5 py-0.5 text-[11px] text-clay-700">{t.current}</span>
                           )}
@@ -335,11 +351,11 @@ export function FlightsCar({
           )}
 
           {carQuery && (
-            <div className="border-t border-line pt-4">
-              <p className="flex items-center gap-2 text-xs tracking-[0.1em] text-ink-soft">
+            <div className="border border-line px-5 py-5 sm:px-6">
+              <p className="eyebrow flex items-center gap-2 text-clay-600">
                 <IconCar className="text-sm" /> {t.car}
               </p>
-              <p className="mt-2 text-sm">
+              <p className="mt-3 font-serif text-[18px] leading-7">
                 {fill(t.carLine, {
                   pickup: carQuery.pickup,
                   dropoff: carQuery.dropoff,

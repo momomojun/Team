@@ -90,36 +90,46 @@ export function TripSupplies({
 }) {
   const t = text.plan.supplies;
 
+  // 12-01 改版：一行三列——类型（带颜色的图标）、店名、多远（右对齐，一眼扫下来比远近）
   const line = (kind: ServiceKind, place: { lat: number; lon: number }) => {
     const hit = points ? nearest(points, kind, place) : undefined;
     const Icon = ICONS[kind];
+    const near = hit && hit.km <= NEAR_KM[kind];
     return (
-      <div key={kind} className="flex gap-3 py-0.5">
-        <dt className="flex w-[4.5rem] shrink-0 items-center gap-1.5 text-mute">
+      <div key={kind} className="grid grid-cols-[5.5rem_1fr_auto] items-baseline gap-x-3 border-t border-line py-2 first:border-t-0">
+        <dt className="flex items-center gap-1.5 text-mute">
           <Icon className="shrink-0 text-sm" style={{ color: SERVICE_COLORS[kind] }} />
           {t.kinds[kind]}
         </dt>
         <dd className="min-w-0 text-ink-soft">
           {!hit ? (
-            t.none
-          ) : hit.km > NEAR_KM[kind] ? (
-            <span className="text-mute">{fill(t.far, { km: Math.round(hit.km), mi: Math.round(hit.km / 1.609) })}</span>
+            <span className="text-mute">{t.none}</span>
+          ) : !near ? (
+            <span className="text-mute">
+              {fill(t.far, { km: Math.round(hit.km), mi: Math.round(hit.km / 1.609) })}
+              {kind === "asianGrocery" && (
+                <a href={mapsUrl(hit.point)} target="_blank" rel="noreferrer" className="link-line ml-1.5 text-ink-soft">
+                  {hit.point.name}
+                </a>
+              )}
+            </span>
           ) : (
             <>
-              <a href={mapsUrl(hit.point)} target="_blank" rel="noreferrer" className="link-line">
+              <a href={mapsUrl(hit.point)} target="_blank" rel="noreferrer" className="link-line text-ink">
                 {hit.point.name}
               </a>
               {kind === "dcFast" && hit.point.tesla && <span className="ml-1.5 text-mute">{t.tesla}</span>}
               {kind === "dcFast" && hit.point.ports ? <span className="ml-1.5 text-mute">{fill(t.ports, { n: hit.point.ports })}</span> : null}
-              <span className="ml-1.5 text-mute tabular-nums">{fill(t.km, { km: kmText(hit.km), mi: kmText(hit.km / 1.609) })}</span>
-              {kind === "dcFast" && <PlaceCheckButtons id={pointCheckKey(hit.point.lat, hit.point.lon)} text={t.check} />}
+              {kind === "dcFast" && (
+                <span className="mt-1 block">
+                  <PlaceCheckButtons id={pointCheckKey(hit.point.lat, hit.point.lon)} text={t.check} />
+                </span>
+              )}
             </>
           )}
-          {hit && kind === "asianGrocery" && hit.km > NEAR_KM[kind] && (
-            <a href={mapsUrl(hit.point)} target="_blank" rel="noreferrer" className="link-line ml-1.5">
-              {hit.point.name}
-            </a>
-          )}
+        </dd>
+        <dd className="text-right whitespace-nowrap text-mute tabular-nums">
+          {near ? fill(t.km, { km: kmText(hit.km), mi: kmText(hit.km / 1.609) }) : ""}
         </dd>
       </div>
     );
@@ -127,48 +137,46 @@ export function TripSupplies({
 
   return (
     <section id="plan-supplies" className="scroll-mt-32">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="section-title">{t.title}</h2>
-        </div>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-soft">
-          <input type="checkbox" checked={showOnMap} onChange={(event) => onToggleMap(event.target.checked)} className="accent-ink" />
+      <h2 className="section-title">{t.title}</h2>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+        <p className="max-w-xl text-[13px] leading-6 text-ink-soft">{t.intro}</p>
+        <label className="flex cursor-pointer items-center gap-2 border border-line px-3 py-1.5 text-xs text-ink-soft transition-colors hover:border-clay-600">
+          <input type="checkbox" checked={showOnMap} onChange={(event) => onToggleMap(event.target.checked)} className="accent-[var(--color-clay-600)]" />
           {t.showOnMap}
         </label>
       </div>
-      <p className="mt-2 text-xs leading-6 text-mute">{t.intro}</p>
 
       {points === undefined ? (
         <p className="mt-5 text-sm text-mute">{t.loading}</p>
       ) : (
         <>
           {(origin || entries.length > 0) && (
-            <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
               {origin && (
-                <div className="border-l border-clay-600 pl-4">
-                  <p className="text-sm font-medium">{fill(t.origin, { name: origin.name })}</p>
-                  <p className="mt-0.5 text-[11px] text-mute">{t.originHint}</p>
-                  <dl className="mt-2 text-xs">{line("asianGrocery", origin)}</dl>
+                <div className="border-l-2 border-clay-600 bg-paper-deep/70 px-5 py-4">
+                  <p className="font-serif text-[18px] leading-7">{fill(t.origin, { name: origin.name })}</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-mute">{t.originHint}</p>
+                  <dl className="mt-3 text-xs">{line("asianGrocery", origin)}</dl>
                 </div>
               )}
               {entries.map((entry) => (
-                <div key={entry.park} className="border-l border-clay-600 pl-4">
-                  <p className="text-sm font-medium">{fill(t.lastStop, { park: entry.parkName })}</p>
-                  <p className="mt-0.5 text-[11px] text-mute">{fill(t.lastStopHint, { name: entry.stop.nameZh })}</p>
-                  <dl className="mt-2 text-xs">{(["grocery", "fuel"] as ServiceKind[]).map((kind) => line(kind, entry.stop))}</dl>
+                <div key={entry.park} className="border-l-2 border-clay-600 bg-paper-deep/70 px-5 py-4">
+                  <p className="font-serif text-[18px] leading-7">{fill(t.lastStop, { park: entry.parkName })}</p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-mute">{fill(t.lastStopHint, { name: entry.stop.nameZh })}</p>
+                  <dl className="mt-3 text-xs">{(["grocery", "fuel"] as ServiceKind[]).map((kind) => line(kind, entry.stop))}</dl>
                 </div>
               ))}
             </div>
           )}
-          <div className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {stays.map((stay) => (
-              <div key={`${stay.id}-${stay.nights[0]}`} className="border-t border-line pt-3">
-                <p className="text-sm font-medium">
+              <div key={`${stay.id}-${stay.nights[0]}`} className="border border-line px-5 py-4">
+                <p className="font-serif text-[17px] leading-7">
                   {stay.nights.length > 1
                     ? fill(t.nights, { a: stay.nights[0], b: stay.nights.at(-1)!, name: stay.name })
                     : fill(t.night, { n: stay.nights[0], name: stay.name })}
                 </p>
-                <dl className="mt-2 text-xs">{SERVICE_KINDS.map((kind) => line(kind, stay))}</dl>
+                <dl className="mt-3 text-xs">{SERVICE_KINDS.map((kind) => line(kind, stay))}</dl>
               </div>
             ))}
           </div>

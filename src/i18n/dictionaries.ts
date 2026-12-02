@@ -892,6 +892,8 @@ const zhHans = {
     polarNight: "极夜",
     noDate: "设置出发日期（或月份）后，会按日出日落排时间，并提示季节性关闭。",
     summary: "活动约 {active} · 开车约 {drive}",
+    /** 12-01 每天开头的几个数字 */
+    stats: { active: "活动", drive: "开车", sunrise: "日出", sunset: "日落" },
     drive: "开车约 {d}",
     shuttleModes: {
       in: "开车到换乘点、坐{line}，共约 {d}（含等车）",
@@ -1703,6 +1705,16 @@ const zhHans = {
       drive: "开车{d}",
       stay: "住",
       followUps: ["第二天轻松一点", "多玩一天", "改成住民宿", "这几天要提前订什么？"],
+      showTimes: "逐站时间",
+      hideTimes: "收起逐站时间",
+      moreStops: "等 {n} 站",
+      moreItems: "还有 {n} 条",
+      earlier: "前面还有 {n} 条对话",
+      dockHint: "接着说：第三天轻松一点……",
+      dockStart: "让 Copilot 改这个行程……",
+      dockOpen: "看完整对话",
+      dockUpdated: "行程已经改好",
+      dismiss: "关掉",
     },
     wizard: {
       sitesGroup: "园外名胜",
