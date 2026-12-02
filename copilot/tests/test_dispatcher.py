@@ -220,3 +220,15 @@ def test_a_kind_of_park_is_a_request_for_recommendations():
     reply = session.send("那我要去带沙漠的国家公园")
     assert reply.status == "needs_input" and reply.trace.get("park_kind_ask")
     assert "qa" in [task for task, _ in provider.calls]
+
+
+def test_one_lighter_day_keeps_the_overall_pace():
+    """“第二天轻松一点”：只让第 2 天少一站，整趟的节奏不变（12-02 线上：Copilot 回“节奏改成轻松”，把每一天都改了）"""
+    session, _ = planned_session(act({"type": "conditions"}), extraction(preferences=["轻松一点"]))
+    before = [len(day["stops"]) for day in session.last_result["days"]]
+    reply = session.send("第二天轻松一点")
+    after = [len(day["stops"]) for day in reply.result["days"]]
+    assert reply.status == "planned" and reply.request["pace"] == "normal"
+    assert reply.request["prefs"]["dayMaxStops"] == [{"day": 2, "count": before[1] - 1}]
+    assert after[1] <= before[1] - 1
+    assert "第 2 天少排一些" in reply.text and reply.trace.get("day_pace_kept")

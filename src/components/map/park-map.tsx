@@ -309,6 +309,81 @@ const LABEL_PAINT = {
 /** 矢量底图上的字：浅色底图墨色字、浅色描边，深色底图反过来 */
 const labelPaintFor = (tone: "light" | "dark") => (tone === "dark" ? LABEL_PAINT.dark : LABEL_PAINT.vector);
 const LABEL_LAYERS = ["points-label", "camps"];
+
+/** 深色底图的底色：和页面的深藏青是一家（页面 #000815，地图稍微亮一点，看得出是一张图） */
+const NIGHT = "#071426";
+
+/**
+ * 12-02 深色底图重新配色（仓库主人：地图很丑）。OpenFreeMap 的 dark 样式是中性的灰黑，放在深藏青的页面里发脏，
+ * 道路、地名又太亮、太抢。按 maplibre-cartography 的做法：底图安静（低饱和、和页面一个色调），我们的路线和站点才是主角——
+ * 底色、陆地是深藏青，水是更深更蓝的一块，林地、公园带一点墨绿，道路压暗、去掉高速的亮线，城市名淡灰、小地名更淡，
+ * 道路名、单行线箭头、铁路虚线这些对看行程没用的藏起来
+ */
+const DARK_BASEMAP: Record<string, Record<string, string | number>> = {
+  background: { "background-color": NIGHT },
+  water: { "fill-color": "#0b2038" },
+  waterway: { "line-color": "#133052" },
+  landcover_ice_shelf: { "fill-color": "#18283c" },
+  landcover_glacier: { "fill-color": "#18283c" },
+  landuse_residential: { "fill-color": "#0a182c" },
+  landcover_wood: { "fill-color": "#0b1d24", "fill-opacity": 0.75 },
+  landuse_park: { "fill-color": "#0c2026", "fill-opacity": 0.8 },
+  building: { "fill-color": "#0e1d31" },
+  "aeroway-area": { "fill-color": "#0d1b2e" },
+  "aeroway-runway": { "line-color": "#1c2c43" },
+  "aeroway-runway-casing": { "line-color": NIGHT },
+  "aeroway-taxiway": { "line-color": "#152539" },
+  highway_path: { "line-color": "#16273d" },
+  highway_minor: { "line-color": "#16263b" },
+  highway_major_casing: { "line-color": NIGHT },
+  highway_major_inner: { "line-color": "#22344d" },
+  highway_major_subtle: { "line-color": "#1c2d44" },
+  highway_motorway_casing: { "line-color": NIGHT },
+  highway_motorway_inner: { "line-color": "#2b3f5b" },
+  highway_motorway_subtle: { "line-color": "#22344d" },
+  railway: { "line-color": "#1a2a40" },
+  railway_minor: { "line-color": "#1a2a40" },
+  railway_transit: { "line-color": "#1a2a40" },
+  boundary_state: { "line-color": "#2a3c56" },
+  "boundary_country_z0-4": { "line-color": "#33465f" },
+  "boundary_country_z5-": { "line-color": "#33465f" },
+  water_name: { "text-color": "#4f77a1", "text-halo-color": "rgba(7,20,38,0.6)" },
+  place_city_large: { "text-color": "#b7c0cc", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_city: { "text-color": "#a3adbb", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_town: { "text-color": "#8692a3", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_village: { "text-color": "#6e7b8e", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_suburb: { "text-color": "#6e7b8e", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_other: { "text-color": "#6e7b8e", "text-halo-color": "rgba(7,20,38,0.85)" },
+  place_state: { "text-color": "#56647a", "text-halo-color": "rgba(7,20,38,0.6)" },
+  place_country_other: { "text-color": "#6e7b8e" },
+  place_country_minor: { "text-color": "#6e7b8e" },
+  place_country_major: { "text-color": "#7f8ba0" },
+};
+const DARK_HIDDEN = [
+  "road_oneway",
+  "road_oneway_opposite",
+  "highway_name_other",
+  "highway_name_motorway",
+  "railway_dashline",
+  "railway_minor_dashline",
+  "railway_transit_dashline",
+  "road_area_pier",
+  "road_pier",
+];
+
+function darkBasemap(map: MapLibreMap) {
+  for (const [id, paint] of Object.entries(DARK_BASEMAP)) {
+    if (!map.getLayer(id)) continue;
+    for (const [key, value] of Object.entries(paint)) {
+      try {
+        map.setPaintProperty(id, key as Parameters<MapLibreMap["setPaintProperty"]>[1], value);
+      } catch {
+        // 样式改版、这一层没有这个属性：照原样
+      }
+    }
+  }
+  for (const id of DARK_HIDDEN) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+}
 const CAMP_COLOR = "#3f6b4e";
 
 /** 帐篷图标：营地用这个，景点仍是圆点 */
@@ -584,8 +659,11 @@ export function ParkMap({
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) return;
-        setNear(true);
         observer.disconnect();
+        // 12-02：等手停下、浏览器空闲时再开始（最多等 1.5 秒）：正滚着的时候加载、解析 1 MB 的脚本，慢的手机上会卡一下
+        const start = () => setNear(true);
+        if ("requestIdleCallback" in window) requestIdleCallback(start, { timeout: 1500 });
+        else setTimeout(start, 200);
       },
       { rootMargin: "800px 0px" },
     );
@@ -616,8 +694,14 @@ export function ParkMap({
       instance.addControl(new AttributionControl({ compact: true }), "bottom-right");
 
       instance.on("load", () => {
+        if (tone === "dark") darkBasemap(instance);
         // 地形阴影和卫星图插在文字标注下面
-        const firstLabel = instance.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
+        const styleLayers = instance.getStyle().layers;
+        const firstSymbol = styleLayers.find((layer) => layer.type === "symbol")?.id;
+        // 我们的路线、步道要压过底图所有的线（公路、铁路、边界），又在地名下面。底图的文字层和线是穿插着排的
+        // （单行线箭头在高速公路前面），只插在“第一个文字层”前面的话，后面的高速、铁路会盖住路线（12-02：旧金山到斯托克顿那段路线整段看不见）
+        const lastLine = styleLayers.findLastIndex((layer) => layer.type === "line" || layer.type === "fill");
+        const firstLabel = styleLayers.slice(lastLine + 1).find((layer) => layer.type === "symbol")?.id ?? firstSymbol;
         const dem = {
           type: "raster-dem" as const,
           tiles: [TERRAIN_TILES],
@@ -636,9 +720,17 @@ export function ParkMap({
             id: "hillshade",
             type: "hillshade",
             source: "hillshade-dem",
-            paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#473b24" },
+            paint:
+              tone === "dark"
+                ? {
+                    "hillshade-exaggeration": 0.3,
+                    "hillshade-shadow-color": "#01060e",
+                    "hillshade-highlight-color": "#3d5574",
+                    "hillshade-accent-color": "#071426",
+                  }
+                : { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#473b24" },
           },
-          firstLabel,
+          firstSymbol,
         );
         instance.addSource("imagery", {
           type: "raster",
@@ -649,7 +741,7 @@ export function ParkMap({
         });
         instance.addLayer(
           { id: "imagery", type: "raster", source: "imagery", layout: { visibility: "none" } },
-          firstLabel,
+          firstSymbol,
         );
         instance.addSource("imagery-eox", {
           type: "raster",
@@ -660,7 +752,7 @@ export function ParkMap({
         });
         instance.addLayer(
           { id: "imagery-eox", type: "raster", source: "imagery-eox", layout: { visibility: "none" } },
-          firstLabel,
+          firstSymbol,
         );
         // 播放路线时给底图蒙一层淡淡的纸色：底图的橙色公路、绿地退到后面，我们的路线才是主角（maplibre-cartography：
         // 主角饱和、背景安静）；蒙在底图文字下面，地名照样清楚
@@ -673,19 +765,32 @@ export function ParkMap({
             id: "tour-veil",
             type: "fill",
             source: "veil",
-            paint: { "fill-color": "#f4efe7", "fill-opacity": 0, "fill-opacity-transition": { duration: 700, delay: 0 } },
+            paint: { "fill-color": tone === "dark" ? NIGHT : "#f4efe7", "fill-opacity": 0, "fill-opacity-transition": { duration: 700, delay: 0 } },
           },
           firstLabel,
         );
 
         instance.addSource("legs", { type: "geojson", data: EMPTY });
+        if (tone === "dark") {
+          instance.addLayer({
+            id: "legs-casing",
+            type: "line",
+            source: "legs",
+            filter: ["==", ["get", "straight"], false],
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: { "line-color": NIGHT, "line-width": ["interpolate", ["linear"], ["zoom"], 6, 5, 12, 8], "line-opacity": 0.9 },
+          }, firstLabel);
+        }
         instance.addLayer({
           id: "legs",
           type: "line",
           source: "legs",
           filter: ["==", ["get", "straight"], false],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.8 },
+          paint:
+            tone === "dark"
+              ? { "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 6, 2.5, 12, 4.2], "line-opacity": 0.95 }
+              : { "line-color": ["get", "color"], "line-width": 4, "line-opacity": 0.8 },
         }, firstLabel);
         instance.addLayer({
           id: "legs-straight",
@@ -700,7 +805,7 @@ export function ParkMap({
           type: "line",
           source: "trails",
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": TRAIL_COLOR, "line-width": 2.5, "line-dasharray": [2, 1.2] },
+          paint: { "line-color": tone === "dark" ? "#e08a62" : TRAIL_COLOR, "line-width": 2.5, "line-dasharray": [2, 1.2] },
         }, firstLabel);
         instance.addLayer({
           id: "trails-highlight",
@@ -708,7 +813,7 @@ export function ParkMap({
           source: "trails",
           filter: ["==", ["get", "id"], ""],
           layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": TRAIL_HIGHLIGHT, "line-width": 4.5 },
+          paint: { "line-color": tone === "dark" ? "#f4c09f" : TRAIL_HIGHLIGHT, "line-width": 4.5 },
         }, firstLabel);
         instance.addSource("extras", { type: "geojson", data: EMPTY });
         instance.addLayer({
@@ -719,7 +824,7 @@ export function ParkMap({
             "circle-radius": 4.5,
             "circle-color": ["get", "color"],
             "circle-stroke-width": 1.5,
-            "circle-stroke-color": "#ffffff",
+            "circle-stroke-color": tone === "dark" ? NIGHT : "#ffffff",
           },
         });
         instance.addLayer({
@@ -750,7 +855,7 @@ export function ParkMap({
             "circle-radius": 15,
             "circle-color": "rgba(0,0,0,0)",
             "circle-stroke-width": 3,
-            "circle-stroke-color": tone === "dark" ? "#f1ece3" : "#1c1b18",
+            "circle-stroke-color": tone === "dark" ? "#c6a86c" : "#1c1b18",
           },
         });
         instance.addLayer({
@@ -760,9 +865,9 @@ export function ParkMap({
           filter: ["==", ["get", "id"], ""],
           paint: {
             "circle-radius": 17,
-            "circle-color": "rgba(184,95,60,0.14)",
+            "circle-color": tone === "dark" ? "rgba(198,168,108,0.16)" : "rgba(184,95,60,0.14)",
             "circle-stroke-width": 2.5,
-            "circle-stroke-color": TRAIL_COLOR,
+            "circle-stroke-color": tone === "dark" ? "#c6a86c" : TRAIL_COLOR,
           },
         });
         instance.addLayer({
@@ -782,8 +887,8 @@ export function ParkMap({
               6,
             ],
             "circle-color": ["get", "color"],
-            "circle-stroke-width": ["case", ["==", ["get", "small"], true], 1.5, 2],
-            "circle-stroke-color": ["case", ["==", ["get", "small"], true], "#57534e", "#ffffff"],
+            "circle-stroke-width": ["case", ["==", ["get", "small"], true], 1.5, tone === "dark" ? 2.5 : 2],
+            "circle-stroke-color": ["case", ["==", ["get", "small"], true], tone === "dark" ? "#5d6b80" : "#57534e", tone === "dark" ? NIGHT : "#ffffff"],
           },
         });
         instance.addLayer({
@@ -796,6 +901,8 @@ export function ParkMap({
             "text-font": ["Noto Sans Bold"],
             "text-size": 11,
             "text-allow-overlap": true,
+            // 圆点上的编号、“住”总要显示，也不挡别的字（12-02：挤在一起的几站编号被旁边的地名挡掉了）
+            "text-ignore-placement": true,
           },
           paint: { "text-color": "#ffffff" },
         });
@@ -1001,6 +1108,7 @@ export function ParkMap({
     if (state.pixelRatio !== null) map.setPixelRatio(state.pixelRatio);
     for (const id of state.hidden) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
     map.setLayoutProperty("legs", "visibility", "visible");
+    if (map.getLayer("legs-casing")) map.setLayoutProperty("legs-casing", "visibility", "visible");
     map.setLayoutProperty("legs-straight", "visibility", "visible");
     map.setPaintProperty("tour-veil", "fill-opacity", 0);
     focusOn(null);
@@ -1184,6 +1292,7 @@ export function ParkMap({
     drawTo(state, day, plan, 0);
     focusOn(day.stops.map((stop) => stop.id));
     map.setLayoutProperty("legs", "visibility", "none");
+    if (map.getLayer("legs-casing")) map.setLayoutProperty("legs-casing", "visibility", "none");
     map.setLayoutProperty("legs-straight", "visibility", "none");
     setTourUi({
       index,
@@ -1244,6 +1353,7 @@ export function ParkMap({
       setLine("tour-line", []);
       focusOn(null);
       map.setLayoutProperty("legs", "visibility", "visible");
+      if (map.getLayer("legs-casing")) map.setLayoutProperty("legs-casing", "visibility", "visible");
       map.setLayoutProperty("legs-straight", "visibility", "visible");
       setBeat({ kind: "intro" });
       setTourUi({
@@ -2140,7 +2250,8 @@ export function ParkMap({
   return (
     <div
       ref={rootRef}
-      className={`overflow-hidden bg-paper-deep ${immersive ? "fixed inset-0 z-[80] h-[100dvh] w-screen" : `relative ${className}`}`}
+      data-map-tone={tone}
+      className={`overflow-hidden ${tone === "dark" ? "bg-[#071426]" : "bg-paper-deep"} ${immersive ? "fixed inset-0 z-[80] h-[100dvh] w-screen" : `relative ${className}`}`}
     >
       {/* maplibre 的 CSS 会把容器设成 position: relative，所以用 h-full 而不是 inset-0 撑满 */}
       {/* z-0：地图（连同上面的站牌、到站的波纹）自成一层，讲解版到站的照片能整个盖住它 */}

@@ -1718,6 +1718,7 @@ const zhHans = {
     },
     wizard: {
       sitesGroup: "园外名胜",
+      steps: { where: "去哪、什么时候", from: "从哪出发、回到哪" },
       eyebrow: "自动生成攻略",
       title: "选好公园、月份、天数和出发地，整趟行程自动排好",
       intro:

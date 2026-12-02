@@ -1741,6 +1741,7 @@ export const en: Dictionary = {
     },
     wizard: {
       sitesGroup: "Beyond the parks",
+      steps: { where: "Where and when", from: "Start and finish" },
       eyebrow: "Auto plan",
       title: "Pick parks, a month, trip length, and a starting point. We'll plan the whole trip.",
       intro:

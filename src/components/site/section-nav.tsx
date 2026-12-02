@@ -22,11 +22,29 @@ const WIDE = 1024;
 /** 区块顶部滚过这条线（页头 64px + 本导航条约 44px，再往下一点）就算“正在看这一块” */
 const ACTIVE_LINE = 140;
 
+/**
+ * 滚动时最多每 120 毫秒看一次（最后一次一定会看）：每次都同步查十几个区块的位置（getBoundingClientRect）会逼浏览器重新排版，
+ * 慢的手机上滚动一卡一卡的（12-02 在 4 倍慢的 CPU 上量：滚动事件和命中测试占了 4 秒）
+ */
+const THROTTLE_MS = 120;
 function subscribe(callback: () => void) {
-  window.addEventListener("scroll", callback, { passive: true });
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const run = () => {
+    last = performance.now();
+    timer = undefined;
+    callback();
+  };
+  const onScroll = () => {
+    const wait = THROTTLE_MS - (performance.now() - last);
+    if (wait <= 0) run();
+    else if (!timer) timer = setTimeout(run, wait);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", callback);
   return () => {
-    window.removeEventListener("scroll", callback);
+    clearTimeout(timer);
+    window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", callback);
   };
 }

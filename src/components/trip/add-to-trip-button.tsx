@@ -1,9 +1,10 @@
 "use client";
 
-import { buttonAdded, buttonPrimary } from "@/components/ui";
+import { buttonAdded, buttonPrimary, buttonSecondary } from "@/components/ui";
 import { addToTrip, removeFromTrip, tripIds, useTrip } from "@/lib/trip-store";
 
-export function AddToTripButton({ id, text }: { id: string; text: { add: string; added: string } }) {
+/** quiet：一长串景点里用细边框的样式，只有加进去了才变色（12-02：行程页的景点列表一页几十个金色按钮） */
+export function AddToTripButton({ id, text, quiet = false }: { id: string; text: { add: string; added: string }; quiet?: boolean }) {
   const trip = useTrip();
   const added = tripIds(trip).includes(id);
 
@@ -12,7 +13,7 @@ export function AddToTripButton({ id, text }: { id: string; text: { add: string;
       type="button"
       aria-pressed={added}
       onClick={() => (added ? removeFromTrip(id) : addToTrip(id))}
-      className={added ? buttonAdded : buttonPrimary}
+      className={added ? buttonAdded : quiet ? buttonSecondary : buttonPrimary}
     >
       {added ? text.added : text.add}
     </button>

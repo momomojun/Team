@@ -425,7 +425,7 @@ export function CopilotChat({
       <div
         className={`flex items-end gap-2 p-2 transition-colors ${
           chatting
-            ? "border border-white/15 bg-[#0b1526]/95 shadow-[0_-18px_40px_-24px_rgb(0_0_0/0.9)] backdrop-blur-md focus-within:border-clay-600/70"
+            ? "border border-white/15 bg-[#0b1526]/95 shadow-[0_-18px_40px_-24px_rgb(0_0_0/0.9)] focus-within:border-clay-600/70"
             : "border border-white/20 bg-night/70 backdrop-blur-sm focus-within:border-clay-600/80"
         }`}
       >
@@ -617,7 +617,7 @@ export function CopilotChat({
           )}
           <form
             onSubmit={submit}
-            className="flex items-end gap-1.5 border border-white/15 bg-[#0b1526]/95 p-1.5 text-white shadow-[0_24px_60px_-18px_rgb(0_0_0/0.85)] backdrop-blur-md transition-colors focus-within:border-clay-600/70"
+            className="flex items-end gap-1.5 border border-white/15 bg-[#0b1526]/95 p-1.5 text-white shadow-[0_24px_60px_-18px_rgb(0_0_0/0.85)] transition-colors focus-within:border-clay-600/70"
           >
             <button
               type="button"
@@ -696,7 +696,7 @@ function DockNotice({
   const first = useMemo(() => replyBlocks(message.text).find((block) => block.kind === "para"), [message.text]);
   const options = message.question?.options ?? [];
   return (
-    <div className="chat-in mb-2 border border-white/12 bg-[#0b1526]/95 p-4 text-white shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] backdrop-blur-md">
+    <div className="chat-in mb-2 border border-white/12 bg-[#0b1526]/95 p-4 text-white shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)]">
       <div className="flex items-start justify-between gap-3">
         <p className="eyebrow text-clay-600">
           {t.name}
