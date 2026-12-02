@@ -1,4 +1,4 @@
-import { STYLE_URL, TERRAIN_TILES } from "@/components/map/sources";
+import { TERRAIN_TILES, styleUrl } from "@/components/map/sources";
 
 // 出发前下载离线地图：按行程每天的景点和住处，算出要用到的地图瓦片和照片地址，交给 service worker 存下来。
 // 底图（OpenFreeMap 矢量瓦片）：每天的范围存到 12 级，景点和住处附近 2 公里存到 14 级（瓦片最细就到 14 级）；
@@ -106,7 +106,9 @@ export function tilesAlongPath(path: [number, number][], zoomsAt: (index: number
  * 要下载的所有地址：底图样式、图标、Latin 字体（中文标注在手机本地渲染，不用下载）、瓦片索引和瓦片、地形瓦片、照片。
  * 瓦片地址里带着每周更新的版本号，要先读样式和瓦片索引才知道。
  */
-export async function planOfflineDownload(areas: OfflineArea[], stopIds: string[]): Promise<OfflinePlan> {
+export async function planOfflineDownload(areas: OfflineArea[], stopIds: string[], tone: "light" | "dark" = "light"): Promise<OfflinePlan> {
+  // 行程页的地图 12-01 起是深色底图：存下来的要是同一套样式
+  const STYLE_URL = styleUrl(tone);
   const style = (await fetch(STYLE_URL).then((res) => res.json())) as {
     sources: Record<string, { type: string; url?: string }>;
     sprite?: string | { id: string; url: string }[];

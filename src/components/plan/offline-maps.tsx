@@ -67,7 +67,7 @@ export function OfflineMaps({ areas, stopIds, tripKey, text }: { areas: OfflineA
     }
     setState({ step: "planning" });
     try {
-      setState({ step: "ready", plan: await planOfflineDownload(areas, stopIds) });
+      setState({ step: "ready", plan: await planOfflineDownload(areas, stopIds, "dark") });
     } catch {
       setState({ step: "error" });
     }

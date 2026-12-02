@@ -2,6 +2,9 @@
 
 /** OpenFreeMap 的 Liberty 样式（矢量底图） */
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+/** 深色底图（12-01 行程页整页换成深藏青以后用）：同样是 OpenFreeMap、同样的 openmaptiles 数据，图层少一些、没有 3D 建筑 */
+export const DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
+export const styleUrl = (tone: "light" | "dark" = "light") => (tone === "dark" ? DARK_STYLE_URL : STYLE_URL);
 /** AWS 上的地形高程瓦片（terrarium 编码），画地形阴影和 3D 地形 */
 export const TERRAIN_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 /** USGS 卫星图，只覆盖美国 */

@@ -38,7 +38,7 @@ import { Narrator, warmVoices } from "@/lib/speech";
 import { tilesAlongPath, tileUrl } from "@/lib/offline-maps";
 import { holdClock } from "@/lib/use-now";
 import { PhotoReel, preloadPhotos } from "./stop-montage";
-import { EOX_ATTRIBUTION, EOX_IMAGERY_TILES, IMAGERY_TILES, STYLE_URL, TERRAIN_TILES, type Imagery } from "./sources";
+import { EOX_ATTRIBUTION, EOX_IMAGERY_TILES, IMAGERY_TILES, TERRAIN_TILES, styleUrl, type Imagery } from "./sources";
 
 export interface MapPoint {
   id: string;
@@ -303,7 +303,11 @@ const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: 
 const LABEL_PAINT = {
   vector: { text: "#1c1b18", halo: "rgba(244,239,231,0.85)", width: 1.5 },
   imagery: { text: "#ffffff", halo: "rgba(0,0,0,0.75)", width: 1.2 },
+  // 深色底图：和卫星图一样是浅色字、深色描边（maplibre-cartography 技能的做法）
+  dark: { text: "#f1ece3", halo: "rgba(0,8,21,0.8)", width: 1.3 },
 };
+/** 矢量底图上的字：浅色底图墨色字、浅色描边，深色底图反过来 */
+const labelPaintFor = (tone: "light" | "dark") => (tone === "dark" ? LABEL_PAINT.dark : LABEL_PAINT.vector);
 const LABEL_LAYERS = ["points-label", "camps"];
 const CAMP_COLOR = "#3f6b4e";
 
@@ -441,6 +445,7 @@ export function ParkMap({
   onCursorReady,
   text,
   className = "",
+  tone = "light",
   children,
 }: {
   points: MapPoint[];
@@ -481,6 +486,8 @@ export function ParkMap({
   onCursorReady?: (setCursor: ((at: [number, number] | null) => void) | null) => void;
   text: MapText;
   className?: string;
+  /** 底图深浅：行程页整页是深藏青，用深色底图（12-01）；公园页照旧浅色 */
+  tone?: "light" | "dark";
   /** 叠在地图上的内容，比如选中景点的卡片 */
   children?: ReactNode;
 }) {
@@ -598,7 +605,7 @@ export function ParkMap({
       markerClass.current = MarkerClass;
       const instance = new Map({
         container: containerRef.current,
-        style: STYLE_URL,
+        style: styleUrl(tone),
         center: [-116, 37.5],
         zoom: 5,
         attributionControl: false,
@@ -728,7 +735,10 @@ export function ParkMap({
             "text-anchor": "top",
             "text-optional": true,
           },
-          paint: { "text-color": "#44403c", "text-halo-color": "#f4efe7", "text-halo-width": 1.4 },
+          paint:
+            tone === "dark"
+              ? { "text-color": "#d6d0c4", "text-halo-color": "rgba(0,8,21,0.8)", "text-halo-width": 1.3 }
+              : { "text-color": "#44403c", "text-halo-color": "#f4efe7", "text-halo-width": 1.4 },
         });
         instance.addSource("points", { type: "geojson", data: EMPTY });
         instance.addLayer({
@@ -740,7 +750,7 @@ export function ParkMap({
             "circle-radius": 15,
             "circle-color": "rgba(0,0,0,0)",
             "circle-stroke-width": 3,
-            "circle-stroke-color": "#1c1b18",
+            "circle-stroke-color": tone === "dark" ? "#f1ece3" : "#1c1b18",
           },
         });
         instance.addLayer({
@@ -809,7 +819,7 @@ export function ParkMap({
             "text-optional": true,
             "symbol-sort-key": ["case", ["==", ["get", "emphasis"], true], 0, 1],
           },
-          paint: { "text-color": LABEL_PAINT.vector.text, "text-halo-color": LABEL_PAINT.vector.halo, "text-halo-width": LABEL_PAINT.vector.width },
+          paint: { "text-color": labelPaintFor(tone).text, "text-halo-color": labelPaintFor(tone).halo, "text-halo-width": labelPaintFor(tone).width },
         });
         instance.addSource("tour-done", { type: "geojson", data: EMPTY });
         instance.addLayer(
@@ -868,7 +878,7 @@ export function ParkMap({
             "text-anchor": "top",
             "text-optional": true,
           },
-          paint: { "text-color": LABEL_PAINT.vector.text, "text-halo-color": LABEL_PAINT.vector.halo, "text-halo-width": LABEL_PAINT.vector.width },
+          paint: { "text-color": labelPaintFor(tone).text, "text-halo-color": labelPaintFor(tone).halo, "text-halo-width": labelPaintFor(tone).width },
         });
 
         const selectPoint = (event: { features?: { properties?: Record<string, unknown> | null }[] }) => {
@@ -907,7 +917,7 @@ export function ParkMap({
       map?.remove();
       mapRef.current = null;
     };
-  }, [near]);
+  }, [near, tone]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -2029,7 +2039,7 @@ export function ParkMap({
     if (!ready || !map) return;
     map.setLayoutProperty("imagery", "visibility", satellite && imagery === "usgs" ? "visible" : "none");
     map.setLayoutProperty("imagery-eox", "visibility", satellite && imagery === "eox" ? "visible" : "none");
-    const paint = satellite ? LABEL_PAINT.imagery : LABEL_PAINT.vector;
+    const paint = satellite ? LABEL_PAINT.imagery : labelPaintFor(tone);
     for (const layer of LABEL_LAYERS) {
       if (!map.getLayer(layer)) continue;
       map.setPaintProperty(layer, "text-color", paint.text);
@@ -2037,7 +2047,7 @@ export function ParkMap({
       map.setPaintProperty(layer, "text-halo-width", paint.width);
     }
     satelliteRef.current = satellite;
-  }, [ready, satellite, imagery]);
+  }, [ready, satellite, imagery, tone]);
 
   useEffect(() => {
     const map = mapRef.current;
