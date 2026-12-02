@@ -30,6 +30,7 @@ from . import dispatcher as dispatcher_module
 from . import team
 from . import writer as writer_module
 from .critic import critique
+from .dates import ZH_NUMBER, zh_number
 from .intake import Field, Intake
 from .knowledge import inside_place_name
 from .plan_client import PlanError, plan_trip
@@ -119,6 +120,8 @@ class Session:
         self.trip_from = len(getattr(self, "history", []))
         self.team_plan: team.Plan | None = None
         self._team_key: tuple | None = None
+        # “第二天轻松一点”：只让那一天少排（第几天 → 最多几站），整趟的节奏不动（12-02）
+        self.day_caps: dict[int, int] = {}
 
     @property
     def zh(self) -> bool:
@@ -244,8 +247,15 @@ class Session:
                     self.intake.parks = Field(codes, "user", said)
                     trace["context_parks"] = {"said": said, "parks": codes}
             self._emit("read")
+            pace_before = self.intake.pace
             turn = self.intake.step(message)
             trace["intake"] = turn.trace
+            if self.last_result is not None and lighter_day(message) is not None and turn.status == "ready":
+                # “第二天轻松一点”：intake 只看见“轻松”会把整趟改成轻松；说的是某一天，节奏照旧，下面只让那一天少排
+                self.intake.pace = pace_before
+                if turn.request is not None and (self.last_request or {}).get("pace"):
+                    turn.request["pace"] = self.last_request["pace"]
+                trace["day_pace_kept"] = True
             head.extend(turn.notices)
             if turn.status != "ready":
                 answers = self._answers(asks, None, zh, trace, message)
@@ -272,6 +282,10 @@ class Session:
             trace["pronoun"] = self._trace_note
         trace["edits"] = {"include": self.include, "exclude": self.exclude, "nights": self.nights}
         effective = self._team(self._with_edits(request), message, trace)
+        day_note = self._lighten_day(message, effective, zh, trace)
+        if day_note:
+            notes.append(day_note)
+        effective = self._with_day_caps(effective)
         if self.last_request is not None and same_request(self.last_request, effective):
             trace["unchanged"] = True
             answers = self._answers(asks, self.last_result, zh, trace, message)
@@ -344,6 +358,35 @@ class Session:
             self._team_key = key
             trace["team_plan"] = self.team_plan.trace
         return team.apply(self.team_plan, request)
+
+    def _lighten_day(self, message: str, request: dict, zh: bool, trace: dict) -> str | None:
+        """“第二天轻松一点”“make day 3 easier”：按上一次排出来的那天有几站，让那天最多少一站（至少留一站）"""
+        day = lighter_day(message)
+        days = (self.last_result or {}).get("days") or []
+        if day is None or not days:
+            return None
+        if day == -1:
+            day = len(days)
+        if not 1 <= day <= min(len(days), request.get("days") or len(days)):
+            return None
+        count = len(days[day - 1].get("stops") or [])
+        trace["lighter_day"] = {"day": day, "stops": count}
+        if count <= 1:
+            return (f"第 {day} 天只排了 {count} 个地方，已经很轻松了，没有再减。" if zh else
+                    f"Day {day} already has just {count} {'stop' if count == 1 else 'stops'}, so I left it as is.")
+        self.day_caps[day] = min(count - 1, self.day_caps.get(day, count))
+        return (f"好，第 {day} 天少排一些：原来 {count} 个地方，现在最多 {self.day_caps[day]} 个，别的天和整趟的节奏不变。" if zh else
+                f"Sure, day {day} is lighter now: it had {count} stops, now at most {self.day_caps[day]}. The other days and the overall pace stay the same.")
+
+    def _with_day_caps(self, request: dict) -> dict:
+        """把“某一天少排”放进软要求（规划 agent 每轮整个换掉 prefs，所以在它后面合进去）；天数改短了、对不上的不带"""
+        caps = {day: count for day, count in self.day_caps.items() if day <= (request.get("days") or 0)}
+        if not caps:
+            return request
+        prefs = dict(request.get("prefs") or {})
+        others = [item for item in prefs.get("dayMaxStops") or [] if item.get("day") not in caps]
+        prefs["dayMaxStops"] = sorted([*others, *({"day": day, "count": count} for day, count in caps.items())], key=lambda item: item["day"])
+        return {**request, "prefs": prefs}
 
     def _with_edits(self, request: dict) -> dict:
         """条件 + 用户的改动；换了公园、改短了天数以后对不上的改动不带"""
@@ -597,6 +640,31 @@ def stop_ids(result: dict | None) -> list[str]:
 def is_scripted(trace: dict) -> bool:
     """这一轮是测试用的假模型跑的（模型名 scripted）"""
     return any(call.get("model") == "scripted" for call in trace.get("calls") or [])
+
+
+# “第二天轻松一点”“最后一天别排太满”“make day 3 easier”：点了某一天，又是想让它轻松些（休息一天、不排东西归规划 agent 管）
+DAY_REF = re.compile(rf"第\s*({ZH_NUMBER}|\d{{1,2}})\s*[天日]|(最后|末)\s*一?\s*[天日]|\bday\s*(\d{{1,2}})\b|"
+                     r"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last)\s+day\b", re.I)
+LIGHTER = re.compile(r"轻松|松一点|宽松|少(排|安排|去|走|玩|看)|(别|不要)(排|安排)?得?(那么|太)?(满|赶|累|紧)|没那么(满|赶|累)|太(满|赶|累|紧)了|空一点|"
+                     r"easier|lighter|lighten|less (packed|busy|rushed|full)|fewer (stops|places|things)|take it easy|slow (it )?down|"
+                     r"more relaxed|too (much|packed|busy|full|rushed)", re.I)
+DAY_OFF = re.compile(r"休息|歇|不安排|什么都不|空出|自由活动|\brest\b|day off|nothing planned|free day", re.I)
+ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10}
+
+
+def lighter_day(message: str) -> int | None:
+    """这句是在让某一天轻松些：返回第几天（最后一天是 -1）；说了几天、没说哪天、说的是休息一天的都不算"""
+    text = normalize(message)
+    refs = list(DAY_REF.finditer(text))
+    if len(refs) != 1 or not LIGHTER.search(text) or DAY_OFF.search(text):
+        return None
+    match = refs[0]
+    if match.group(2) or (match.group(4) or "").lower() == "last":
+        return -1
+    if match.group(4):
+        return ORDINALS[match.group(4).lower()]
+    token = match.group(1) or match.group(3)
+    return int(token) if token.isdigit() else zh_number(token)
 
 
 def same_request(before: dict, after: dict) -> bool:

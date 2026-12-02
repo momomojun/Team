@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { seriousNote, unsuitableNote } from "@/components/attractions/family-fit";
 import { KIND_COLORS } from "@/components/attractions/kinds";
 import { IconBed, IconClose, IconGrip } from "@/components/icons";
@@ -30,7 +30,8 @@ import { bookingsForTrip } from "@/lib/booking";
 import { flightKey, useFlightStore } from "@/lib/flight-store";
 import { closedKind, generateTrip, guideParks } from "@/lib/generate-trip";
 import { moonNight } from "@/lib/moon";
-import { popularRank } from "@/lib/popularity";
+import { byPopularity, popularRank } from "@/lib/popularity";
+import { CommonsImage } from "@/components/commons-image";
 import { drivingMinutesFrom, drivingRoute, type DrivingRoute } from "@/lib/osrm-client";
 import { learnDrive, learnPace, NEUTRAL_PACE, paceAdjusts, pacedMinutes } from "@/lib/personal-pace";
 import {
@@ -111,6 +112,38 @@ function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: numb
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * 鼠标停在哪一站上：放在组件外面的小 store，只有地图订阅。原来是行程页的 state，滚动时鼠标停在列表上，
+ * 每滚过一站就整页重画一遍（12-02 量的：20 秒的滚动重画了 48 次、长任务 7 秒多）。刚滚过的 200 毫秒里不算悬停
+ */
+const hoverStore = (() => {
+  let value: string | null = null;
+  let scrolledAt = -Infinity;
+  const listeners = new Set<() => void>();
+  if (typeof window !== "undefined") window.addEventListener("scroll", () => (scrolledAt = performance.now()), { passive: true });
+  return {
+    get: () => value,
+    set(next: string | null) {
+      if (next !== null && performance.now() - scrolledAt < 200) return;
+      if (next === value) return;
+      value = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+})();
+
+function HoverParkMap({
+  selectedTrailId,
+  ...props
+}: Omit<ComponentProps<typeof ParkMap>, "hoverId" | "highlightTrailId"> & { selectedTrailId?: string | null }) {
+  const hover = useSyncExternalStore(hoverStore.subscribe, hoverStore.get, () => null);
+  return <ParkMap {...props} hoverId={hover} highlightTrailId={hover ?? selectedTrailId} />;
+}
+
 export function Planner({
   attractions,
   parks,
@@ -144,9 +177,8 @@ export function Planner({
   const [campPick, setCampPick] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // 鼠标停在哪一站上（地图拉近过去）；触屏没有悬停，不记
-  const [hoverId, setHoverId] = useState<string | null>(null);
   const hoverStop = (id: string | null) => {
-    if (id === null || window.matchMedia("(hover: hover) and (pointer: fine)").matches) setHoverId(id);
+    if (id === null || window.matchMedia("(hover: hover) and (pointer: fine)").matches) hoverStore.set(id);
   };
   // 行程里展开详情的景点；“添加景点”列表里展开的另算
   const [openId, setOpenId] = useState<string | null>(null);
@@ -619,6 +651,8 @@ export function Planner({
   const requestedPark = useRequestedPark();
   const showWizard = wizardOpen ?? (allIds.length === 0 || requestedPark !== null);
   const hasStops = trip.days.some((day) => day.length > 0);
+  // 12-02：什么都还没加的空行程：只留 Copilot、表单和挑景点，不摆三张“这天没有安排”和一张空地图
+  const emptyTrip = !hasStops && trip.pool.length === 0;
   const parkOfDay = (day: number) => {
     const code = trip.days[day]?.[0]?.id.split("-")[0] ?? allIds[0]?.split("-")[0];
     return code ? parkByCode.get(code) : undefined;
@@ -641,7 +675,7 @@ export function Planner({
     ...(todayView ? [{ id: "plan-today", label: t.nav.today }] : []),
     ...(hasStops ? [] : [{ id: "plan-wizard", label: t.nav.wizard }]),
     ...(hasStops ? [{ id: "plan-overview", label: t.nav.overview }] : []),
-    ...trip.days.map((_, day) => ({ id: `plan-day-${day}`, label: fill(t.day, { n: day + 1 }), color: dayColor(day) })),
+    ...(emptyTrip ? [] : trip.days).map((_, day) => ({ id: `plan-day-${day}`, label: fill(t.day, { n: day + 1 }), color: dayColor(day) })),
     ...(hasStops
       ? [
           { id: "plan-supplies", label: t.nav.supplies },
@@ -654,7 +688,7 @@ export function Planner({
     ...(trip.guide && allIds.length > 0 ? [{ id: "plan-guide", label: t.nav.guide }] : []),
     ...(hasStops ? [{ id: "plan-wizard", label: t.nav.wizard }] : []),
     // 宽屏时地图一直在右边，只有手机上地图在最下面，才需要跳过去
-    { id: "plan-map", label: t.nav.map, mobileOnly: true },
+    ...(emptyTrip ? [] : [{ id: "plan-map", label: t.nav.map, mobileOnly: true }]),
   ];
   const guideParkList = trip.guide
     ? guideParks(trip.guide).flatMap((code) => parks.filter((park) => park.code === code))
@@ -1022,7 +1056,7 @@ export function Planner({
   // 行程里的公园，按第一次去的顺序
   const stopParks = [...new Set(dayViews.flatMap((view) => view.rows.map((row) => row.stop.park)))];
   // 12-01：总览的照片卡、每天开头的照片横幅要用照片，行程里的公园的图集都取回来（每座公园一个静态 JSON，浏览器和 service worker 会缓存）
-  const stopParkList = stopParks.join(",");
+  const stopParkList = [...new Set([...stopParks, ...(emptyTrip && pickerPark ? [pickerPark] : [])])].join(",");
   useEffect(() => {
     for (const park of stopParkList ? stopParkList.split(",") : []) {
       if (requestedGalleries.current.has(park)) continue;
@@ -1071,10 +1105,10 @@ export function Planner({
         if (day === current) return;
         current = day;
         clearTimeout(timer);
-        // 滚得快时不一天一天地飞，停下来再换
+        // 滚得快时不一天一天地飞，停下来再换（300 毫秒：快速滑过几天只飞最后一次）
         timer = setTimeout(() => {
-          if (!campMapRef.current) setMapDay(day);
-        }, 180);
+          if (!campMapRef.current) startTransition(() => setMapDay(day));
+        }, 300);
       },
       // 屏幕上方三分之一处的一条线：哪一天压在这条线上就是在读哪一天
       { rootMargin: "-33% 0px -62% 0px" },
@@ -1369,16 +1403,17 @@ export function Planner({
     <>
       <section id="plan-wizard" className="scroll-mt-32 print:hidden">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 className="section-title">{t.wizard.title}</h2>
-            {showWizard && <p className="mt-3 text-sm leading-7 text-ink-soft">{t.wizard.intro}</p>}
+          <div className="max-w-3xl">
+            <p className="eyebrow text-clay-600">{t.wizard.eyebrow}</p>
+            <h2 className="mt-3 font-serif text-[clamp(1.7rem,3vw,2.5rem)] leading-[1.2] text-balance [word-break:keep-all]">{t.wizard.title}</h2>
+            {showWizard && <p className="mt-4 max-w-2xl text-sm leading-7 text-ink-soft">{t.wizard.intro}</p>}
           </div>
           <button type="button" className="link-line text-xs tracking-[0.1em]" onClick={() => setWizardOpen(!showWizard)}>
             {showWizard ? t.wizard.collapse : t.wizard.open}
           </button>
         </div>
         {showWizard && (
-          <div className="mt-8">
+          <div className="mt-10">
             <TripWizard
               parks={parks}
               airports={airports}
@@ -1399,7 +1434,21 @@ export function Planner({
 
     </>
   );
-  const toolbarBlock = (
+  const shareBlock = (
+    <TripShare
+      trip={trip}
+      prefs={prefs}
+      locale={locale}
+      title={summarizeTrip(trip).title}
+      shareable={hasStops}
+      onImportFile={setFileImport}
+      text={text}
+    />
+  );
+  const toolbarBlock = emptyTrip ? (
+    // 空行程只留“导入文件”（电脑上排好的行程拿到手机上）
+    <div className="print:hidden">{shareBlock}</div>
+  ) : (
     <>
       <div className={`${card} flex flex-wrap items-end gap-x-8 gap-y-5 p-6 print:hidden`}>
         <label className="eyebrow text-mute">
@@ -1478,15 +1527,7 @@ export function Planner({
             text={text}
           />
         )}
-        <TripShare
-          trip={trip}
-          prefs={prefs}
-          locale={locale}
-          title={summarizeTrip(trip).title}
-          shareable={hasStops}
-          onImportFile={setFileImport}
-          text={text}
-        />
+        {shareBlock}
       </div>
 
     </>
@@ -1565,7 +1606,7 @@ export function Planner({
       {!hasStops && wizardBlock}
       {!hasStops && toolbarBlock}
 
-      {allIds.length === 0 && (
+      {allIds.length === 0 && !emptyTrip && (
         <p className="border-l border-clay-600 pl-5 text-sm leading-7 text-ink-soft">{t.empty}</p>
       )}
 
@@ -1608,7 +1649,7 @@ export function Planner({
       {hasStops && toolbarBlock}
 
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
-        <div className="space-y-6 lg:col-span-7">
+        <div className={`space-y-6 ${emptyTrip ? "lg:col-span-12" : "lg:col-span-7"}`}>
           {trip.pool.length > 0 && (
             <section className="border border-dashed border-ink/30 p-6 print:hidden">
               <h2 className="font-serif text-xl">{fill(t.pool, { n: trip.pool.length })}</h2>
@@ -1638,7 +1679,7 @@ export function Planner({
             </p>
           )}
 
-          {dayViews.map((view) => {
+          {(emptyTrip ? [] : dayViews).map((view) => {
             const night = view.day + 1;
             const dayParks = [...new Set(view.rows.map((row) => row.stop.park))];
             const parkNames = dayParks.map((code) => parkByCode.get(code)?.nameZh ?? code);
@@ -1785,9 +1826,9 @@ export function Planner({
             />
           )}
 
-          <section id="plan-add" className="scroll-mt-32 border-t border-line pt-5 print:hidden">
+          <section id="plan-add" className={`scroll-mt-32 border-t border-line print:hidden ${emptyTrip ? "pt-10" : "pt-5"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-serif text-xl">{t.add}</h2>
+              <h2 className={`font-serif ${emptyTrip ? "text-[clamp(1.5rem,2.4vw,2rem)]" : "text-xl"}`}>{t.add}</h2>
               <select
                 value={pickerPark}
                 aria-label={t.addPlaceholder}
@@ -1802,7 +1843,51 @@ export function Planner({
               </select>
             </div>
             <p className="mt-1 text-xs text-mute">{t.addHint}</p>
-            <ul className="mt-4 divide-y divide-line">
+            {emptyTrip && (
+              <ul className="mt-6 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3 lg:grid-cols-4">
+                {[...attractions.filter((a) => a.park === pickerPark)].sort(byPopularity)
+                  .slice(0, 12)
+                  .map((a) => {
+                    const photo = galleries[a.park]?.[a.id]?.[0];
+                    return (
+                      <li key={a.id} className="group flex flex-col bg-paper">
+                        <button type="button" onClick={() => toggleBrowse(a.id)} className="relative block aspect-[4/3] overflow-hidden bg-paper-deep text-left">
+                          {photo && (
+                            <CommonsImage
+                              src={photo.url}
+                              alt=""
+                              fill
+                              sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                              className="object-cover transition-transform duration-[1200ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.05]"
+                            />
+                          )}
+                        </button>
+                        <div className="flex flex-1 flex-col p-4">
+                          <p className="font-serif text-[17px] leading-6">
+                            {a.nameZh}
+                            {a.mustSee && <span className="ml-1.5 text-[11px] text-clay-600">★</span>}
+                          </p>
+                          <p className="mt-1 text-xs text-mute">
+                            {text.kinds[a.kind]} · {duration(a.durationMin)}
+                            {popularRank(a) !== undefined && (
+                              <span className="ml-1.5 text-clay-700">
+                                {fill(a.kind === "hike" ? text.attraction.hikeRank : text.attraction.hotRank, { n: popularRank(a)! })}
+                              </span>
+                            )}
+                          </p>
+                          <div className="mt-auto pt-3">
+                            <AddToTripButton id={a.id} text={text.trip} quiet />
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+              </ul>
+            )}
+            {emptyTrip && browseId && byId.get(browseId) && (
+              <div className="mt-6 border border-line p-5">{detailsFor(byId.get(browseId)!, tripMonth, () => setBrowseId(null))}</div>
+            )}
+            <ul className={`mt-4 divide-y divide-line ${emptyTrip ? "hidden" : ""}`}>
               {attractions
                 .filter((a) => a.park === pickerPark)
                 .map((a) => (
@@ -1827,7 +1912,7 @@ export function Planner({
                           {browseId === a.id ? t.hideDetails : t.showDetails}
                         </span>
                       </button>
-                      <AddToTripButton id={a.id} text={text.trip} />
+                      <AddToTripButton id={a.id} text={text.trip} quiet />
                     </div>
                     {browseId === a.id && <div className="mt-3">{detailsFor(a, tripMonth, () => setBrowseId(null))}</div>}
                   </li>
@@ -1836,7 +1921,7 @@ export function Planner({
           </section>
         </div>
 
-        <div className="lg:col-span-5 print:hidden">
+        <div className={`lg:col-span-5 print:hidden ${emptyTrip ? "hidden" : ""}`}>
           <div id="plan-map" className="scroll-mt-32 space-y-4 lg:sticky lg:top-32">
             {(trip.days.length > 1 || campSites.length > 0) && (
               <div className="flex flex-wrap gap-x-5 gap-y-2" role="group" aria-label={t.showOnMap}>
@@ -1887,13 +1972,12 @@ export function Planner({
               </div>
             )}
             {campMap && <p className="text-xs leading-6 text-mute">{t.lodging.mapHint}</p>}
-            <ParkMap
+            <HoverParkMap
               tone="dark"
               imagery={stopParks.some((code) => parks.find((park) => park.code === code)?.country === "CA") ? "eox" : "usgs"}
               points={mapPoints}
               trails={mapTrails}
-              highlightTrailId={hoverId ?? selectedId}
-              hoverId={hoverId}
+              selectedTrailId={selectedId}
               legs={mapLegs}
               legend={mapLegend}
               tour={campMap ? undefined : tourWithWeather}
@@ -1953,7 +2037,7 @@ export function Planner({
                   </div>
                 </div>
               )}
-            </ParkMap>
+            </HoverParkMap>
           </div>
         </div>
       </div>

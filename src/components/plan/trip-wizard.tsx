@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { IconArrowRight } from "@/components/icons";
 import { buttonLarge } from "@/components/ui";
@@ -271,9 +272,22 @@ export function TripWizard({
     });
   };
 
+  // 12-02 改版：表单按步骤排（左边“01 去哪、什么时候”，右边控件，一步一条细线隔开），不再是一长条同样大小的字
+  const step = (n: number, title: string, body: ReactNode, hint?: string) => (
+    <section className="grid gap-x-10 gap-y-4 border-t border-line py-8 md:grid-cols-[14rem_1fr]">
+      <header>
+        <p className="font-serif text-[13px] tracking-[0.12em] text-clay-600 tabular-nums lining-nums">{String(n).padStart(2, "0")}</p>
+        <h3 className="mt-1.5 font-serif text-[22px] leading-tight text-ink">{title}</h3>
+        {hint && <p className="mt-2 hidden text-xs leading-6 text-mute md:block">{hint}</p>}
+      </header>
+      <div className="min-w-0">{body}</div>
+    </section>
+  );
+
   return (
-    <form onSubmit={submit} className="space-y-10">
-      <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <form onSubmit={submit}>
+      {step(1, t.steps.where, <div className="space-y-8">
+      <div className="grid gap-8 sm:grid-cols-2 xl:grid-cols-4">
         <label className="eyebrow text-mute">
           {t.park}
           <select
@@ -415,8 +429,9 @@ export function TripWizard({
           <p className="mt-2 text-xs leading-6 text-mute">{t.togetherHint}</p>
         </div>
       )}
+      </div>)}
 
-      <div className="grid gap-10 lg:grid-cols-2">
+      {step(2, t.steps.from, <div className="grid gap-10 xl:grid-cols-2">
         <PlacePicker
           label={t.origin}
           value={originValue}
@@ -443,11 +458,10 @@ export function TripWizard({
             </div>
           )}
         </div>
-      </div>
+      </div>)}
 
-      <div>
-        <p className="eyebrow text-mute">{t.pace}</p>
-        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {step(3, t.pace, <div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {PACES.map((option) => (
             <button
               key={option}
@@ -458,16 +472,15 @@ export function TripWizard({
                 pace === option ? "border-gold bg-gold text-on-gold" : "border-ink/20 hover:border-ink"
               }`}
             >
-              <span className="block font-serif text-lg">{t.paces[option]}</span>
+              <span className="block font-serif text-[20px]">{t.paces[option]}</span>
               <span className={`mt-1 block text-xs ${pace === option ? "text-on-gold/70" : "text-mute"}`}>{t.paceHints[option]}</span>
             </button>
           ))}
         </div>
-      </div>
+      </div>)}
 
-      <div>
-        <p className="eyebrow text-mute">{t.lodgingPref}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      {step(4, t.lodgingPref, <div>
+        <div className="flex flex-wrap gap-2">
           {LODGING_PREFS.map((option) => (
             <button
               key={option}
@@ -481,11 +494,10 @@ export function TripWizard({
           ))}
         </div>
         <p className="mt-2 text-xs leading-6 text-mute">{t.lodgingPrefHints[lodgingPref]}</p>
-      </div>
+      </div>)}
 
-      <div>
-        <p className="eyebrow text-mute">{t.party}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+      {step(5, t.party, <div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             aria-pressed={youngestKid !== null}
@@ -521,9 +533,10 @@ export function TripWizard({
           </button>
         </div>
         <p className="mt-2 text-xs leading-6 text-mute">{t.partyHint}</p>
-      </div>
+      </div>)}
 
-      <div className="flex flex-wrap items-center gap-6">
+      {/* 最后一行：按钮靠右边的控件列对齐 */}
+      <div className="flex flex-wrap items-center gap-6 border-t border-line pt-8 md:pl-[calc(14rem+2.5rem)]">
         <button type="submit" disabled={busy || !originValue} className={`${buttonLarge} bg-gold text-on-gold hover:bg-gold-deep disabled:opacity-50`}>
           {busy ? t.generating : t.generate}
           {!busy && <IconArrowRight className="text-base" />}

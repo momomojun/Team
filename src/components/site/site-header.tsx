@@ -11,12 +11,30 @@ import type { Locale } from "@/i18n/config";
 /** 换页以后页面内容变了、但不一定滚动：派这个事件让页头重新看一眼下面是深色还是浅色 */
 const RECHECK = "site-header-recheck";
 
+/**
+ * 滚动时最多每 120 毫秒看一次（最后一次一定会看）：每次都同步查下面是什么元素（elementsFromPoint）会逼浏览器重新排版，
+ * 慢的手机上滚动一卡一卡的（12-02 在 4 倍慢的 CPU 上量：滚动事件和命中测试占了 4 秒）
+ */
+const THROTTLE_MS = 120;
 function subscribe(callback: () => void) {
-  window.addEventListener("scroll", callback, { passive: true });
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const run = () => {
+    last = performance.now();
+    timer = undefined;
+    callback();
+  };
+  const onScroll = () => {
+    const wait = THROTTLE_MS - (performance.now() - last);
+    if (wait <= 0) run();
+    else if (!timer) timer = setTimeout(run, wait);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", callback);
   window.addEventListener(RECHECK, callback);
   return () => {
-    window.removeEventListener("scroll", callback);
+    clearTimeout(timer);
+    window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", callback);
     window.removeEventListener(RECHECK, callback);
   };
