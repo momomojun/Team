@@ -639,10 +639,8 @@ export function Planner({
 
   const sectionLinks: SectionLink[] = [
     ...(todayView ? [{ id: "plan-today", label: t.nav.today }] : []),
-    { id: "plan-wizard", label: t.nav.wizard },
+    ...(hasStops ? [] : [{ id: "plan-wizard", label: t.nav.wizard }]),
     ...(hasStops ? [{ id: "plan-overview", label: t.nav.overview }] : []),
-    ...(bookingItems.length > 0 || bookingOthers.length > 0 ? [{ id: "plan-bookings", label: t.nav.bookings }] : []),
-    ...(trip.guide && allIds.length > 0 ? [{ id: "plan-guide", label: t.nav.guide }] : []),
     ...trip.days.map((_, day) => ({ id: `plan-day-${day}`, label: fill(t.day, { n: day + 1 }), color: dayColor(day) })),
     ...(hasStops
       ? [
@@ -652,6 +650,9 @@ export function Planner({
         ]
       : []),
     { id: "plan-add", label: t.nav.add },
+    ...(bookingItems.length > 0 || bookingOthers.length > 0 ? [{ id: "plan-bookings", label: t.nav.bookings }] : []),
+    ...(trip.guide && allIds.length > 0 ? [{ id: "plan-guide", label: t.nav.guide }] : []),
+    ...(hasStops ? [{ id: "plan-wizard", label: t.nav.wizard }] : []),
     // 宽屏时地图一直在右边，只有手机上地图在最下面，才需要跳过去
     { id: "plan-map", label: t.nav.map, mobileOnly: true },
   ];
@@ -1020,6 +1021,73 @@ export function Planner({
 
   // 行程里的公园，按第一次去的顺序
   const stopParks = [...new Set(dayViews.flatMap((view) => view.rows.map((row) => row.stop.park)))];
+  // 12-01：总览的照片卡、每天开头的照片横幅要用照片，行程里的公园的图集都取回来（每座公园一个静态 JSON，浏览器和 service worker 会缓存）
+  const stopParkList = stopParks.join(",");
+  useEffect(() => {
+    for (const park of stopParkList ? stopParkList.split(",") : []) {
+      if (requestedGalleries.current.has(park)) continue;
+      requestedGalleries.current.add(park);
+      fetch(`/api/gallery/${park}`)
+        .then((res) => (res.ok ? (res.json() as Promise<Record<string, Photo[]>>) : {}))
+        .catch(() => ({}))
+        .then((photos) => setGalleries((current) => ({ ...current, [park]: photos })));
+    }
+  }, [stopParkList]);
+  /** 这天最重要的几站（必去在前，再按热度）里有照片的，各取第一张 */
+  const weight = (stop: AttractionWithPhoto) => (stop.mustSee ? 0 : 1000) + (popularRank(stop) ?? 500);
+  const dayPhotos = (view: DayView, count: number) =>
+    [...view.rows]
+      .sort((a, b) => weight(a.stop) - weight(b.stop))
+      .flatMap((row) => {
+        const photo = galleries[row.stop.park]?.[row.stop.id]?.[0];
+        return photo ? [{ photo, name: row.stop.nameZh }] : [];
+      })
+      .slice(0, count);
+  // 封面：这趟去的公园的首图（最多三张拼在一起）
+  const coverPhotos = stopParks
+    .flatMap((code) => {
+      const photo = parks.find((park) => park.code === code)?.photo;
+      return photo ? [photo] : [];
+    })
+    .slice(0, 3);
+
+  // 12-01 滚动叙事：宽屏时地图钉在右边，往下读到第几天，地图就换到第几天（只在换了一天时才换：点了“全程”会一直保持到滚进另一天）
+  const campMapRef = useRef(campMap);
+  useEffect(() => {
+    campMapRef.current = campMap;
+  }, [campMap]);
+  const dayTotal = trip.days.length;
+  useEffect(() => {
+    if (!hasStops || dayTotal < 2) return;
+    const wide = window.matchMedia("(min-width: 1024px)");
+    let current = -1;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!wide.matches) return;
+        const hit = entries.filter((entry) => entry.isIntersecting).at(-1);
+        if (!hit) return;
+        const day = Number(hit.target.id.slice("plan-day-".length));
+        if (day === current) return;
+        current = day;
+        clearTimeout(timer);
+        // 滚得快时不一天一天地飞，停下来再换
+        timer = setTimeout(() => {
+          if (!campMapRef.current) setMapDay(day);
+        }, 180);
+      },
+      // 屏幕上方三分之一处的一条线：哪一天压在这条线上就是在读哪一天
+      { rootMargin: "-33% 0px -62% 0px" },
+    );
+    for (let day = 0; day < dayTotal; day++) {
+      const element = document.getElementById(`plan-day-${day}`);
+      if (element) observer.observe(element);
+    }
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [hasStops, dayTotal]);
   // 讲解版的开头（怎么看这张地图）和结尾（总结、要提前订的）
   const narrationParks = stopParks.map(parkName).join(text.units.listSep);
   const origin = dayViews[0]?.from?.name;
@@ -1297,75 +1365,8 @@ export function Planner({
     "mt-2 block border-b border-ink/30 bg-transparent py-1.5 text-sm text-ink focus:border-ink focus:outline-none";
   const select = "border-b border-ink/30 bg-transparent py-1 text-sm focus:border-ink focus:outline-none";
 
-  return (
-    <div className="space-y-10">
-      {/* 出发后：“今天”放在最上面，从主屏幕打开一眼就能看到 */}
-      {todayView && nowMinutes !== null && (() => {
-        const remaining = todayView.rows.filter((row) => row.item.status === "planned");
-        const lastDone = [...todayView.rows].reverse().find((row) => row.item.status === "done")?.stop;
-        // 今天点了“到了”、还没走的一站
-        const here = remaining[0]?.item.arrivedAt;
-        const arrivedAt =
-          here !== undefined && todayZone && dateIn(todayZone, here) === dateIn(todayZone)
-            ? minutesOfDay(new Date(here), todayZone)
-            : undefined;
-        const live = buildLiveTimeline(
-          remaining.map((row) => paced(row.stop)),
-          {
-            now: nowMinutes,
-            sun: todayView.sun.kind === "normal" ? todayView.sun.window : NOMINAL_SUN,
-            from: lastDone,
-            lodging: lastDone ? undefined : todayView.from,
-            to: todayView.to,
-            date: todayView.date,
-            arrivedAt,
-            drive: pace.drive,
-          },
-        );
-        const nextView = dayViews[todayIndex + 1];
-        const firstTomorrow = nextView?.rows.find((row) => row.item.status === "planned");
-        return (
-          <TodayPanel
-            view={todayView}
-            dateLabel={todayView.date ? formatDate(todayView.date) : null}
-            now={nowMinutes}
-            live={live}
-            arrivedAt={arrivedAt}
-            pace={learnedPace}
-            usePace={prefs.usePace}
-            onUsePace={(usePace) => updatePrefs({ usePace })}
-            weather={dayWeather[todayIndex]}
-            tomorrow={firstTomorrow ? { name: firstTomorrow.stop.nameZh, departAt: nextView.timeline.departAt } : undefined}
-            alertsFor={alertsOf}
-            onEdit={updateTrip}
-            onReplanLater={todayIndex < trip.days.length - 1 ? () => runPlan(todayIndex + 1) : undefined}
-            text={text}
-          />
-        );
-      })()}
-
-      {/* 11-20 改版：行程页的首屏就是 Copilot（大照片做底、一直显示），原来的页头标题不要了；
-          照片用行程里第一座公园的首图，还没排行程时用优胜美地 */}
-      <CloudSync />
-      <CopilotChat
-        text={text}
-        english={locale === "en"}
-        onTrip={applyCopilotTrip}
-        photo={(parks.find((park) => park.code === allIds[0]?.split("-")[0]) ?? parks.find((park) => park.code === "yose"))?.photo}
-      />
-
-      <TripImportBanner
-        incoming={incoming}
-        invalid={!fileImport && shareCode !== null && linkImport === null}
-        summary={incoming ? summarizeTrip(incoming.trip) : null}
-        currentCount={allIds.length}
-        onImport={importShared}
-        onDismiss={finishImport}
-        text={text}
-      />
-
-      <SectionNav label={t.nav.label} items={sectionLinks} inset />
-
+  const wizardBlock = (
+    <>
       <section id="plan-wizard" className="scroll-mt-32 print:hidden">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <div className="max-w-2xl">
@@ -1396,6 +1397,10 @@ export function Planner({
         )}
       </section>
 
+    </>
+  );
+  const toolbarBlock = (
+    <>
       <div className={`${card} flex flex-wrap items-end gap-x-8 gap-y-5 p-6 print:hidden`}>
         <label className="eyebrow text-mute">
           {t.startDate}
@@ -1484,6 +1489,82 @@ export function Planner({
         />
       </div>
 
+    </>
+  );
+
+  return (
+    <div className="space-y-10">
+      {/* 出发后：“今天”放在最上面，从主屏幕打开一眼就能看到 */}
+      {todayView && nowMinutes !== null && (() => {
+        const remaining = todayView.rows.filter((row) => row.item.status === "planned");
+        const lastDone = [...todayView.rows].reverse().find((row) => row.item.status === "done")?.stop;
+        // 今天点了“到了”、还没走的一站
+        const here = remaining[0]?.item.arrivedAt;
+        const arrivedAt =
+          here !== undefined && todayZone && dateIn(todayZone, here) === dateIn(todayZone)
+            ? minutesOfDay(new Date(here), todayZone)
+            : undefined;
+        const live = buildLiveTimeline(
+          remaining.map((row) => paced(row.stop)),
+          {
+            now: nowMinutes,
+            sun: todayView.sun.kind === "normal" ? todayView.sun.window : NOMINAL_SUN,
+            from: lastDone,
+            lodging: lastDone ? undefined : todayView.from,
+            to: todayView.to,
+            date: todayView.date,
+            arrivedAt,
+            drive: pace.drive,
+          },
+        );
+        const nextView = dayViews[todayIndex + 1];
+        const firstTomorrow = nextView?.rows.find((row) => row.item.status === "planned");
+        return (
+          <TodayPanel
+            view={todayView}
+            dateLabel={todayView.date ? formatDate(todayView.date) : null}
+            now={nowMinutes}
+            live={live}
+            arrivedAt={arrivedAt}
+            pace={learnedPace}
+            usePace={prefs.usePace}
+            onUsePace={(usePace) => updatePrefs({ usePace })}
+            weather={dayWeather[todayIndex]}
+            tomorrow={firstTomorrow ? { name: firstTomorrow.stop.nameZh, departAt: nextView.timeline.departAt } : undefined}
+            alertsFor={alertsOf}
+            onEdit={updateTrip}
+            onReplanLater={todayIndex < trip.days.length - 1 ? () => runPlan(todayIndex + 1) : undefined}
+            text={text}
+          />
+        );
+      })()}
+
+      {/* 11-20 改版：行程页的首屏就是 Copilot（大照片做底、一直显示），原来的页头标题不要了；
+          照片用行程里第一座公园的首图，还没排行程时用优胜美地 */}
+      <CloudSync />
+      <CopilotChat
+        text={text}
+        english={locale === "en"}
+        onTrip={applyCopilotTrip}
+        photo={(parks.find((park) => park.code === allIds[0]?.split("-")[0]) ?? parks.find((park) => park.code === "yose"))?.photo}
+      />
+
+      <TripImportBanner
+        incoming={incoming}
+        invalid={!fileImport && shareCode !== null && linkImport === null}
+        summary={incoming ? summarizeTrip(incoming.trip) : null}
+        currentCount={allIds.length}
+        onImport={importShared}
+        onDismiss={finishImport}
+        text={text}
+      />
+
+      <SectionNav label={t.nav.label} items={sectionLinks} inset />
+
+      {/* 12-01：还没排行程时表单在前面；排好以后先看封面和每天的行程，表单挪到最后（“重新生成攻略”） */}
+      {!hasStops && wizardBlock}
+      {!hasStops && toolbarBlock}
+
       {allIds.length === 0 && (
         <p className="border-l border-clay-600 pl-5 text-sm leading-7 text-ink-soft">{t.empty}</p>
       )}
@@ -1509,6 +1590,8 @@ export function Planner({
             return names.length > 0 ? fill(t.overview.serious, { names: names.join(text.units.listSep) }) : undefined;
           })()}
           budget={{ total: budget.total, perPerson: budget.perPerson }}
+          covers={coverPhotos}
+          dayPhotos={dayViews.map((view) => dayPhotos(view, 1)[0]?.photo)}
         >
           <TripAlerts
             alerts={parkAlerts}
@@ -1522,51 +1605,7 @@ export function Planner({
         </TripOverview>
       )}
 
-      <TripBookings
-        items={bookingItems}
-        others={bookingOthers}
-        today={todayDate}
-        approximate={!trip.startDate}
-        formatDate={formatFullDate}
-        text={text}
-      />
-
-      {trip.guide && guideParkList.length > 0 && allIds.length > 0 && (
-        <GuideSummary
-          guide={trip.guide}
-          parks={guideParkList}
-          month={tripMonth}
-          origin={nightAt(0)}
-          destination={nightAt(trip.dayCount)}
-          outboundMin={dayViews[0]?.timeline.entries[0]?.driveMin}
-          inboundMin={dayViews.at(-1)?.timeline.returnDriveMin || undefined}
-          nights={Array.from({ length: Math.max(trip.dayCount - 1, 0) }, (_, i) => ({
-            night: i + 1,
-            lodging: nightAt(i + 1),
-            ranked: rankedFor(i + 1),
-            airbnbHref: airbnbFor(i + 1),
-          }))}
-          nameOf={(id) => byId.get(id)?.nameZh ?? id}
-          tripIds={allIds}
-          dated={Boolean(trip.startDate)}
-          closedNoteOf={(id) =>
-            closureNote(id) ?? liveNote(id) ?? roadClosedNote(id) ?? tourClosedNote(id) ?? byId.get(id)?.closedNote
-          }
-          unsuitableNoteOf={(id) => {
-            const stop = byId.get(id);
-            return stop && unsuitableNote(trip.guide?.party, stop, text);
-          }}
-          serious={allIds.flatMap((id) => {
-            const stop = byId.get(id);
-            const note = stop && seriousNote(trip.guide?.party, stop, text);
-            return note ? [{ id, note }] : [];
-          })}
-          activities={activities.filter((activity) => guideParkList.some((p) => p.code === activity.park))}
-          attractionExists={(id) => byId.has(id)}
-          stargazing={stargazing}
-          text={text}
-        />
-      )}
+      {hasStops && toolbarBlock}
 
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
         <div className="space-y-6 lg:col-span-7">
@@ -1630,6 +1669,7 @@ export function Planner({
                 drag={drag}
                 weather={dayWeather[view.day]}
                 alertsFor={(stop) => (alertsSoon(view.date) ? alertsOf(stop) : [])}
+                photos={dayPhotos(view, 3)}
                 header={
                   view.day === 0 && view.rows.length > 0 ? (
                     <LodgingSelector
@@ -1822,6 +1862,8 @@ export function Planner({
                         setCampPick(null);
                         setMapDay(day);
                         setSelectedId(null);
+                        // 地图和左边的行程一起走：滚到那天（滚动叙事会再把地图设成同一天）
+                        document.getElementById(`plan-day-${day}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
                       }}
                     >
                       {fill(t.day, { n: day + 1 })}
@@ -1845,6 +1887,7 @@ export function Planner({
             )}
             {campMap && <p className="text-xs leading-6 text-mute">{t.lodging.mapHint}</p>}
             <ParkMap
+              tone="dark"
               imagery={stopParks.some((code) => parks.find((park) => park.code === code)?.country === "CA") ? "eox" : "usgs"}
               points={mapPoints}
               trails={mapTrails}
@@ -1913,6 +1956,55 @@ export function Planner({
           </div>
         </div>
       </div>
+
+      {/* 要提前订的、攻略说明（住宿建议、这个月不开放的、没排进去的）：读完每天的行程再看 */}
+      <TripBookings
+        items={bookingItems}
+        others={bookingOthers}
+        today={todayDate}
+        approximate={!trip.startDate}
+        formatDate={formatFullDate}
+        text={text}
+      />
+
+      {trip.guide && guideParkList.length > 0 && allIds.length > 0 && (
+        <GuideSummary
+          guide={trip.guide}
+          parks={guideParkList}
+          month={tripMonth}
+          origin={nightAt(0)}
+          destination={nightAt(trip.dayCount)}
+          outboundMin={dayViews[0]?.timeline.entries[0]?.driveMin}
+          inboundMin={dayViews.at(-1)?.timeline.returnDriveMin || undefined}
+          nights={Array.from({ length: Math.max(trip.dayCount - 1, 0) }, (_, i) => ({
+            night: i + 1,
+            lodging: nightAt(i + 1),
+            ranked: rankedFor(i + 1),
+            airbnbHref: airbnbFor(i + 1),
+          }))}
+          nameOf={(id) => byId.get(id)?.nameZh ?? id}
+          tripIds={allIds}
+          dated={Boolean(trip.startDate)}
+          closedNoteOf={(id) =>
+            closureNote(id) ?? liveNote(id) ?? roadClosedNote(id) ?? tourClosedNote(id) ?? byId.get(id)?.closedNote
+          }
+          unsuitableNoteOf={(id) => {
+            const stop = byId.get(id);
+            return stop && unsuitableNote(trip.guide?.party, stop, text);
+          }}
+          serious={allIds.flatMap((id) => {
+            const stop = byId.get(id);
+            const note = stop && seriousNote(trip.guide?.party, stop, text);
+            return note ? [{ id, note }] : [];
+          })}
+          activities={activities.filter((activity) => guideParkList.some((p) => p.code === activity.park))}
+          attractionExists={(id) => byId.has(id)}
+          stargazing={stargazing}
+          text={text}
+        />
+      )}
+
+      {hasStops && wizardBlock}
 
       <p className="text-xs text-mute">{t.credit}</p>
     </div>

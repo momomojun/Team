@@ -1,5 +1,7 @@
 "use client";
 
+import { CommonsImage } from "@/components/commons-image";
+import type { Photo } from "@/data/attractions/types";
 import type { DragEvent, ReactNode } from "react";
 import { fitSummary } from "@/components/attractions/family-fit";
 import { KIND_COLORS } from "@/components/attractions/kinds";
@@ -101,6 +103,7 @@ export function DayCard({
   footer,
   weather,
   alertsFor,
+  photos = [],
 }: {
   view: DayView;
   /** 这天在整个行程地图上的颜色 */
@@ -138,6 +141,8 @@ export function DayCard({
   weather?: DayWeather;
   /** NPS 实时公告里提到这个景点的 */
   alertsFor: (stop: AttractionWithPhoto) => ParkAlert[];
+  /** 这天开头的照片横幅：这天最重要的几站（最多三张，图集还没取到时是空的） */
+  photos?: { photo: Photo; name: string }[];
 }) {
   const t = text.plan;
   const { day, rows, sun, timeline, from } = view;
@@ -350,11 +355,51 @@ export function DayCard({
 
   return (
     <section id={`plan-day-${day}`} className="scroll-mt-32 border-t border-line">
+      {/* 12-01：每天开头一条照片横幅（一大两小，中间一像素的缝），大号的天数压在大照片左下角 */}
+      {photos.length > 0 && (
+        <div
+          className={`relative mt-8 grid h-56 gap-px sm:h-72 ${
+            photos.length === 1 ? "" : photos.length === 2 ? "grid-cols-[3fr_2fr]" : "grid-cols-[2fr_1fr] grid-rows-2"
+          }`}
+        >
+          {photos.map(({ photo, name }, index) => (
+            <figure
+              key={photo.url}
+              className={`relative m-0 overflow-hidden bg-paper-deep ${photos.length === 3 && index === 0 ? "row-span-2" : ""}`}
+            >
+              <CommonsImage
+                src={photo.large ?? photo.url}
+                alt={name}
+                fill
+                sizes={index === 0 ? "(min-width: 1024px) 40vw, 66vw" : "(min-width: 1024px) 20vw, 33vw"}
+                className="object-cover"
+              />
+              <figcaption className="absolute right-2 bottom-1.5 max-w-[90%] truncate text-[10px] text-white/55">
+                <a href={photo.page} target="_blank" rel="noreferrer" className="hover:text-white">
+                  {name} · {photo.author} · {photo.license}
+                </a>
+              </figcaption>
+            </figure>
+          ))}
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-y-0 left-0 bg-[linear-gradient(to_top,rgb(0_8_21/0.82),transparent_55%)] ${
+              photos.length === 1 ? "w-full" : photos.length === 2 ? "w-[60%]" : "w-[66.6%]"
+            }`}
+          />
+          <p aria-hidden className="pointer-events-none absolute bottom-4 left-5 flex items-end gap-3 text-white">
+            <span className="font-serif text-[clamp(3.6rem,7vw,6rem)] leading-[0.82] tabular-nums lining-nums">
+              {String(day + 1).padStart(2, "0")}
+            </span>
+            <span className="mb-1.5 h-[3px] w-8" style={{ backgroundColor: color }} />
+          </p>
+        </div>
+      )}
       <header className="flex flex-wrap items-start justify-between gap-4 py-5">
         <div className="flex items-baseline gap-4">
-          <span className="font-serif text-4xl leading-none text-clay-700 tabular-nums">
-            {String(day + 1).padStart(2, "0")}
-          </span>
+          {photos.length === 0 && (
+            <span className="font-serif text-4xl leading-none text-clay-700 tabular-nums">{String(day + 1).padStart(2, "0")}</span>
+          )}
           <div>
             <h2 className="flex items-center gap-2 font-serif text-xl">
               <span aria-hidden className="inline-block h-[3px] w-5" style={{ backgroundColor: color }} />

@@ -40,6 +40,8 @@ export default async function PlanPage({ params }: PageProps<"/[locale]/plan">) 
   const dict = getDictionary(locale);
 
   return (
+    // 12-01 改版：整页和首页一样是深藏青（.theme-dark），颜色名不变、值换掉，组件不用分两套；打印时换回浅色
+    <div className="theme-dark">
     <div className="mx-auto max-w-[1600px] px-5 pb-28 sm:px-10">
       <Planner
         locale={locale}
@@ -110,6 +112,7 @@ export default async function PlanPage({ params }: PageProps<"/[locale]/plan">) 
           })),
         }}
       />
+    </div>
     </div>
   );
 }

@@ -1,8 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { closedIn } from "@/components/attractions/attraction-card";
+import { CommonsImage } from "@/components/commons-image";
+import type { HeaderPhoto } from "@/components/site/page-header";
 import type { AttractionWithPhoto } from "@/data/attractions";
+import type { Photo } from "@/data/attractions/types";
 import { fill, formatDuration, joinAnd } from "@/i18n/format";
 import { popularRank } from "@/lib/popularity";
 import { formatClock } from "@/lib/sun";
@@ -37,9 +40,14 @@ function mainPark(view: DayView): string | undefined {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+/** 封面上的字一行一行浮上来（只在第一次出现时；减少动画时不动） */
+const rise = (index: number): CSSProperties => ({ animationDelay: `${120 + index * 90}ms` });
+
 /**
  * 行程总览：一句话概括（几天、几个公园、从哪到哪）、几个数字、按公园分段的描述、
- * 开车最多的一天和要注意的事，再加一张每天一行的表，点一行跳到那天。
+ * 开车最多的一天和要注意的事，再加每天一张照片卡，点一张跳到那天。
+ * 12-01 改版（仓库主人：行程页要照首页的风格、做到 awwwards 获奖作品的水准）：最上面是封面——这趟几座公园的大照片拼在一起，
+ * 大标题、日期和几个数字压在照片下半部；原来每天一行的表格换成照片卡（这天最重要的一站的照片、大号的天数、去哪几站、几点到几点、住哪）
  */
 export function TripOverview({
   views,
@@ -53,6 +61,8 @@ export function TripOverview({
   extraNotes = [],
   seriousNote,
   budget,
+  covers = [],
+  dayPhotos = [],
   children,
 }: {
   views: DayView[];
@@ -70,6 +80,10 @@ export function TripOverview({
   seriousNote?: string;
   /** 预算合计（美元） */
   budget?: { total: number; perPerson: number };
+  /** 封面照片：这趟去的公园的首图（最多三张拼在一起） */
+  covers?: HeaderPhoto[];
+  /** 每天照片卡用的照片（这天最重要的一站的第一张；图集还没取到是 undefined） */
+  dayPhotos?: (Photo | undefined)[];
   /** 接在总览下面的内容（公园实时公告） */
   children?: ReactNode;
 }) {
@@ -253,28 +267,90 @@ export function TripOverview({
 
   return (
     <section id="plan-overview" className="scroll-mt-32">
-      <h2 className="section-title">{t.eyebrow}</h2>
-      <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
-        <h3 className="font-serif text-[clamp(1.8rem,3vw,2.6rem)] leading-tight">
-          {fill(t.title, { parks: parkList, days: dayCount })}
-        </h3>
-        {dateRange && <p className="text-sm text-ink-soft">{dateRange}</p>}
-      </div>
-
-      <dl className="mt-8 grid grid-cols-2 border-t border-line sm:grid-cols-3 lg:grid-cols-6">
-        {stats.map(([label, value, sub]) => (
-          <div key={label} className="flex flex-col-reverse border-b border-line py-4 pr-4">
-            <dt className="mt-1.5 text-xs text-mute">
-              {label}
-              {sub && <span className="ml-2 text-ink-soft">{sub}</span>}
-            </dt>
-            <dd className="text-[22px] leading-7 font-medium tabular-nums">{value}</dd>
+      {covers.length > 0 ? (
+        <div className="relative -mx-5 overflow-hidden bg-night text-white sm:-mx-10">
+          {/* 几座公园的首图拼在一起，中间留一像素的缝（首页的照片墙那样） */}
+          <div className={`absolute inset-0 grid gap-px ${covers.length === 1 ? "" : covers.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+            {covers.slice(0, 3).map((photo, index) => (
+              <div key={photo.src} className="relative overflow-hidden">
+                <CommonsImage
+                  src={photo.src}
+                  alt=""
+                  fill
+                  priority={index === 0}
+                  sizes={covers.length === 1 ? "100vw" : `${Math.ceil(100 / Math.min(covers.length, 3))}vw`}
+                  className="animate-drift object-cover"
+                />
+              </div>
+            ))}
           </div>
-        ))}
-      </dl>
+          {/* 下半部压深，字看得清；最上面也压一点，页头压在照片上看得清 */}
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_8_21/0.94)_0%,rgb(0_8_21/0.72)_40%,rgb(0_8_21/0.42)_72%,rgb(0_8_21/0.5)_100%)]"
+          />
+          <div className="relative mx-auto flex min-h-[min(84vh,800px)] max-w-[1600px] flex-col justify-end px-5 pt-36 pb-12 sm:px-10 sm:pb-16">
+            <p className="cover-rise eyebrow text-clay-600" style={rise(0)}>
+              {t.eyebrow}
+            </p>
+            <h2
+              className="cover-rise mt-5 max-w-5xl font-serif text-[clamp(2.6rem,6.2vw,5.8rem)] leading-[1.06] tracking-[0.02em] text-balance [word-break:keep-all]"
+              style={rise(1)}
+            >
+              {fill(t.title, { parks: parkList, days: dayCount })}
+            </h2>
+            {dateRange && (
+              <p className="cover-rise mt-5 text-[15px] tracking-[0.12em] text-white/80" style={rise(2)}>
+                {dateRange}
+              </p>
+            )}
+            <dl
+              className="cover-rise mt-10 grid grid-cols-2 gap-x-6 gap-y-7 border-t border-white/20 pt-7 sm:grid-cols-3 lg:grid-cols-6"
+              style={rise(3)}
+            >
+              {stats.map(([label, value, sub]) => (
+                <div key={label} className="flex flex-col-reverse">
+                  <dt className="mt-2.5 text-[12px] tracking-[0.06em] text-white/60">
+                    {label}
+                    {sub && <span className="ml-2 text-white/80">{sub}</span>}
+                  </dt>
+                  <dd className="font-serif text-[clamp(1.5rem,2.3vw,2.1rem)] leading-none tabular-nums lining-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <p className="absolute right-4 bottom-3 max-w-[60%] truncate text-right text-[10px] tracking-[0.06em] text-white/50 sm:right-10">
+            {covers.slice(0, 3).map((photo, index) => (
+              <a key={photo.src} href={photo.href} target="_blank" rel="noreferrer" className="hover:text-white">
+                {index > 0 && " / "}
+                {photo.caption} · {photo.credit}
+              </a>
+            ))}
+          </p>
+        </div>
+      ) : (
+        <>
+          <h2 className="section-title">{t.eyebrow}</h2>
+          <div className="mt-6 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+            <h3 className="font-serif text-[clamp(1.8rem,3vw,2.6rem)] leading-tight">{fill(t.title, { parks: parkList, days: dayCount })}</h3>
+            {dateRange && <p className="text-sm text-ink-soft">{dateRange}</p>}
+          </div>
+          <dl className="mt-8 grid grid-cols-2 border-t border-line sm:grid-cols-3 lg:grid-cols-6">
+            {stats.map(([label, value, sub]) => (
+              <div key={label} className="flex flex-col-reverse border-b border-line py-4 pr-4">
+                <dt className="mt-1.5 text-xs text-mute">
+                  {label}
+                  {sub && <span className="ml-2 text-ink-soft">{sub}</span>}
+                </dt>
+                <dd className="text-[22px] leading-7 font-medium tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-12">
-        <div className="space-y-4 text-[15px] leading-8 text-ink-soft lg:col-span-7">
+      <div className="mt-12 grid gap-10 lg:grid-cols-12">
+        <div className="space-y-4 font-serif text-[16px] leading-8 text-ink-soft lg:col-span-7">
           <p className="text-ink">
             {origin && destination
               ? fill(t.opening, {
@@ -311,106 +387,74 @@ export function TripOverview({
         )}
       </div>
 
-      {/* 手机上表格放不下，每天一段：第几天、几点到几点、开车多久，下面是去哪、住哪 */}
-      <ol className="mt-10 border-t border-line sm:hidden">
+      {/* 每天一张照片卡：这天最重要的一站的照片、大号的天数、去哪几站、几点到几点、开车多久、住哪；点一张跳到那天 */}
+      <ol className="mt-12 grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-4">
         {views.map((view) => {
           const names = view.rows.map((row) => row.stop.nameZh);
           const lodging = view.day < views.length - 1 || !view.to?.endpoint ? view.to?.name : undefined;
-          const active = view.rows.length > 0 || moving(view);
+          const photo = dayPhotos[view.day];
+          const hours =
+            view.rows.length > 0 && view.timeline.entries.length > 0
+              ? `${formatClock(view.timeline.departAt ?? view.timeline.entries[0].start, text.units.clock)}–${formatClock(
+                  view.timeline.returnAt ?? view.timeline.entries.at(-1)!.end,
+                  text.units.clock,
+                )}`
+              : moving(view)
+                ? `${formatClock(view.timeline.departAt!, text.units.clock)}–${formatClock(view.timeline.returnAt!, text.units.clock)}`
+                : null;
           return (
-            <li key={view.day} className="border-b border-line">
-              <button type="button" className="block w-full py-4 text-left" onClick={() => onJump(view.day)}>
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden className="inline-block h-[3px] w-4 self-center" style={{ backgroundColor: dayColor(view.day) }} />
-                    <span className="font-medium">{fill(text.plan.day, { n: view.day + 1 })}</span>
-                    {dateLabels[view.day] && <span className="text-xs text-mute">{dateLabels[view.day]}</span>}
+            <li key={view.day}>
+              <button
+                type="button"
+                onClick={() => onJump(view.day)}
+                className="group relative block aspect-[4/5] w-full overflow-hidden bg-paper-deep text-left text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-clay-600 sm:aspect-[3/4]"
+              >
+                {photo && (
+                  <CommonsImage
+                    src={photo.large ?? photo.url}
+                    alt=""
+                    fill
+                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                    className="object-cover transition-transform duration-[1400ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.05]"
+                  />
+                )}
+                <span
+                  aria-hidden
+                  className="absolute inset-0 bg-[linear-gradient(to_top,rgb(0_8_21/0.92)_0%,rgb(0_8_21/0.55)_45%,rgb(0_8_21/0.05)_75%)]"
+                />
+                <span className="absolute inset-x-0 bottom-0 flex flex-col p-4 sm:p-5">
+                  <span className="flex items-end justify-between gap-3">
+                    <span className="font-serif text-[clamp(2.6rem,4.4vw,3.8rem)] leading-[0.9] tabular-nums lining-nums">
+                      {String(view.day + 1).padStart(2, "0")}
+                    </span>
+                    <span aria-hidden className="mb-2 h-[3px] w-8" style={{ backgroundColor: dayColor(view.day) }} />
                   </span>
-                  {active && (
-                    <span className="text-xs text-mute tabular-nums">
-                      {view.rows.length > 0 && view.timeline.entries.length > 0
-                        ? `${formatClock(view.timeline.departAt ?? view.timeline.entries[0].start, text.units.clock)}–${formatClock(
-                            view.timeline.returnAt ?? view.timeline.entries.at(-1)!.end, text.units.clock,
-                          )}`
-                        : `${formatClock(view.timeline.departAt!, text.units.clock)}–${formatClock(view.timeline.returnAt!, text.units.clock)}`}
-                      {" · "}
-                      {duration(view.timeline.driveMin)}
+                  <span className="mt-3 text-[12px] tracking-[0.1em] text-white/70">
+                    {fill(text.plan.day, { n: view.day + 1 })}
+                    {dateLabels[view.day] && <span className="ml-2">{dateLabels[view.day]}</span>}
+                  </span>
+                  <span className="mt-2 line-clamp-3 font-serif text-[15px] leading-6">
+                    {names.length ? names.join(text.units.listSep) : moving(view) ? t.table.move : t.table.free}
+                  </span>
+                  {hours && (
+                    <span className="mt-2 text-[12px] text-white/65 tabular-nums">
+                      {hours}
+                      <span className="ml-2">{duration(view.timeline.driveMin)}</span>
+                    </span>
+                  )}
+                  {lodging && (
+                    <span className="mt-1 truncate text-[12px] text-white/65">
+                      {t.table.sleep}
+                      {text.units.colon}
+                      {lodging}
                     </span>
                   )}
                 </span>
-                <span className="mt-2 block text-sm leading-6">
-                  {names.length ? names.join(" → ") : <span className="text-mute">{moving(view) ? t.table.move : t.table.free}</span>}
-                </span>
-                {lodging && (
-                  <span className="mt-1 block text-xs text-mute">
-                    {t.table.sleep}{text.units.colon}{lodging}
-                  </span>
-                )}
               </button>
             </li>
           );
         })}
       </ol>
-
-      <div className="mt-10 hidden overflow-x-auto sm:block">
-        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-line text-xs text-mute">
-              <th className="py-2 pr-4 font-normal">{t.table.day}</th>
-              <th className="py-2 pr-4 font-normal">{t.table.stops}</th>
-              <th className="py-2 pr-4 font-normal">{t.table.time}</th>
-              <th className="py-2 pr-4 font-normal">{t.table.drive}</th>
-              <th className="py-2 font-normal">{t.table.sleep}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {views.map((view) => {
-              const names = view.rows.map((row) => row.stop.nameZh);
-              const lodging = view.day < views.length - 1 || !view.to?.endpoint ? view.to?.name : undefined;
-              return (
-                <tr
-                  key={view.day}
-                  className="cursor-pointer border-b border-line align-top transition-colors hover:bg-paper-deep/60"
-                  onClick={() => onJump(view.day)}
-                >
-                  <td className="py-3 pr-4 whitespace-nowrap">
-                    <span className="flex items-center gap-2">
-                      <span aria-hidden className="inline-block h-[3px] w-4" style={{ backgroundColor: dayColor(view.day) }} />
-                      <button type="button" className="font-medium hover:text-clay-700" onClick={() => onJump(view.day)}>
-                        {fill(text.plan.day, { n: view.day + 1 })}
-                      </button>
-                    </span>
-                    {dateLabels[view.day] && <span className="mt-0.5 block pl-6 text-xs text-mute">{dateLabels[view.day]}</span>}
-                    {view.rows.length > 0 && (
-                      <span className="mt-0.5 block pl-6 text-xs text-mute">
-                        {[...new Set(view.rows.map((row) => row.stop.park))].map(parkName).join(" · ")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-3 pr-4 leading-6">
-                    {names.length ? names.join(" → ") : <span className="text-mute">{moving(view) ? t.table.move : t.table.free}</span>}
-                  </td>
-                  <td className="py-3 pr-4 whitespace-nowrap tabular-nums">
-                    {view.rows.length > 0 && view.timeline.entries.length > 0
-                      ? `${formatClock(view.timeline.departAt ?? view.timeline.entries[0].start, text.units.clock)}–${formatClock(
-                          view.timeline.returnAt ?? view.timeline.entries.at(-1)!.end, text.units.clock,
-                        )}`
-                      : moving(view)
-                        ? `${formatClock(view.timeline.departAt!, text.units.clock)}–${formatClock(view.timeline.returnAt!, text.units.clock)}`
-                        : "—"}
-                  </td>
-                  <td className="py-3 pr-4 whitespace-nowrap">
-                    {view.rows.length > 0 || moving(view) ? duration(view.timeline.driveMin) : "—"}
-                  </td>
-                  <td className="py-3 leading-6">
-                    {lodging ?? <span className="text-mute">{view.day === views.length - 1 ? "—" : t.table.unset}</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
       {children}
     </section>
   );
