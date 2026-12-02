@@ -1,12 +1,13 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { CommonsImage } from "@/components/commons-image";
-import { IconArrowDown, IconArrowUp, IconCheck } from "@/components/icons";
+import { IconArrowDown, IconArrowUp, IconCheck, IconClose } from "@/components/icons";
 import type { HeaderPhoto } from "@/components/site/page-header";
 import { fill } from "@/i18n/format";
 import { replyBlocks, type DayBlock, type ReplyBlock } from "@/lib/copilot/reply-blocks";
 import { useTrip, type Trip } from "@/lib/trip-store";
+import { dayColor } from "./day-colors";
 import type { PlannerText } from "./types";
 
 /**
@@ -101,6 +102,15 @@ const newId = () => nextId++;
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** 手机宽度：输入框的提示换成短的（长的一句在窄屏上折成三行） */
+const NARROW = "(max-width: 639px)";
+const subscribeNarrow = (callback: () => void) => {
+  const query = window.matchMedia(NARROW);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+};
+const useNarrow = () => useSyncExternalStore(subscribeNarrow, () => window.matchMedia(NARROW).matches, () => false);
+
 export function CopilotChat({
   text,
   english,
@@ -133,12 +143,20 @@ export function CopilotChat({
   const session = useRef<string | null>(null);
   // 上一次放进行程页的行程：只是回答问题、条件没变时不重新放（免得冲掉用户手动调整的）
   const lastTrip = useRef<string | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const dockInput = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
-  // 用户往上翻了就不再自动滚到底，右下角给一个“回到最新”
-  const stick = useRef(true);
-  const [awayFromBottom, setAwayFromBottom] = useState(false);
+  // 12-01：对话不再关在一个能滚动的小框里，跟着整页往下排；发出一句话，把这句话滚到屏幕上方（ChatGPT 的做法），回复在下面接着出
+  const pinId = useRef<number | null>(null);
+  // 往下翻到行程里了（对话框整个在屏幕上方）：底部出一条随时能接着说的输入条
+  const [offscreen, setOffscreen] = useState(false);
+  const offscreenRef = useRef(false);
+  // 在输入条那里说的，回复到了先在输入条上面出一张小卡片（这一条的 id）
+  const [notice, setNotice] = useState<number | null>(null);
+  // 前面的对话默认收起来，只留最近几条
+  const [showEarlier, setShowEarlier] = useState(false);
+  const narrow = useNarrow();
 
   useEffect(() => {
     // 网站这边最多等 30 秒；Modal 冷启动偶尔更久，没连上就隔 10 秒再问，一共问 4 次（约 1 分半）才说“暂时用不了”
@@ -178,23 +196,29 @@ export function CopilotChat({
     };
   }, []);
 
-  const toBottom = useCallback((smooth = false) => {
-    const box = scroller.current;
-    if (box) box.scrollTo({ top: box.scrollHeight, behavior: smooth ? "smooth" : "auto" });
-  }, []);
-  const follow = useCallback(() => {
-    if (stick.current) toBottom();
-  }, [toBottom]);
   useLayoutEffect(() => {
-    follow();
-  }, [messages, busy, follow]);
-  const onScroll = () => {
-    const box = scroller.current;
-    if (!box) return;
-    const away = box.scrollHeight - box.scrollTop - box.clientHeight > 80;
-    stick.current = !away;
-    setAwayFromBottom(away);
-  };
+    const id = pinId.current;
+    if (id === null) return;
+    pinId.current = null;
+    document.getElementById(`chat-msg-${id}`)?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  }, [messages]);
+
+  useEffect(() => {
+    const element = sectionRef.current;
+    if (!element) return;
+    // 对话框整个滚出屏幕上方才算“翻到行程里了”；页头盖住的那一条不算看得见
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const away = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        offscreenRef.current = away;
+        setOffscreen(away);
+        if (!away) setNotice(null);
+      },
+      { rootMargin: "-72px 0px 0px 0px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   // Copilot 回了一句以后存一次（只存回复以后的，不存恢复出来的）
   const saveAfterRender = useRef(false);
@@ -204,20 +228,26 @@ export function CopilotChat({
     persistChat(session.current, messages);
   }, [messages]);
 
-  // 输入框跟着字数长高，最多八行左右，再多就在框里滚
+  // 输入框跟着字数长高，最多八行左右（底部的输入条最多五行），再多就在框里滚
   useLayoutEffect(() => {
-    const box = input.current;
-    if (!box) return;
-    box.style.height = "auto";
-    box.style.height = `${Math.min(box.scrollHeight, 208)}px`;
-  }, [draft]);
+    for (const [box, max] of [
+      [input.current, 208],
+      [dockInput.current, 128],
+    ] as const) {
+      if (!box) continue;
+      box.style.height = "auto";
+      box.style.height = `${Math.min(box.scrollHeight, max)}px`;
+    }
+  }, [draft, offscreen]);
 
   const send = async (said: string) => {
     const message = said.trim();
     if (!message || busy || !available) return;
-    stick.current = true;
-    setAwayFromBottom(false);
-    setMessages((current) => [...current.filter((item) => !item.retry), { id: newId(), role: "user", text: message }]);
+    const userId = newId();
+    // 在对话框里说的才滚动；在底部输入条说的，人还在看行程，不动
+    if (!offscreenRef.current) pinId.current = userId;
+    setNotice(null);
+    setMessages((current) => [...current.filter((item) => !item.retry), { id: userId, role: "user", text: message }]);
     setDraft("");
     setBusy(true);
     setRevealing(null);
@@ -225,8 +255,11 @@ export function CopilotChat({
     setProgress({ steps: [], started });
     const controller = new AbortController();
     abort.current = controller;
-    const note = (textOf: string, retry?: string) =>
-      setMessages((current) => [...current, { id: newId(), role: "note", text: textOf, ...(retry ? { retry } : {}) }]);
+    const note = (textOf: string, retry?: string) => {
+      const id = newId();
+      if (offscreenRef.current) setNotice(id);
+      setMessages((current) => [...current, { id, role: "note", text: textOf, ...(retry ? { retry } : {}) }]);
+    };
     try {
       const response = await fetch("/api/copilot/chat", {
         method: "POST",
@@ -287,6 +320,7 @@ export function CopilotChat({
       // 存进 Neon 在下面的 effect 里做：setState 的更新函数要保持“纯”，React 可能跑两遍
       saveAfterRender.current = true;
       setRevealing(id);
+      if (offscreenRef.current) setNotice(id);
       setMessages((current) => [
         ...current,
         {
@@ -334,6 +368,8 @@ export function CopilotChat({
     lastTrip.current = null;
     setMessages([]);
     setRevealing(null);
+    setNotice(null);
+    setShowEarlier(false);
     input.current?.focus();
   };
 
@@ -349,49 +385,66 @@ export function CopilotChat({
 
   const status = available === null ? t.waking : available === false ? t.unavailable : null;
   const chatting = messages.length > 0;
+  const hasTrip = trip.days.some((day) => day.length > 0);
+  // 前面的对话收起来：只留最近一问一答（加上中间的提示）
+  const hiddenCount = showEarlier ? 0 : Math.max(0, messages.length - RECENT);
+  const visible = messages.slice(hiddenCount);
 
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // 回车发送，Shift + 回车换行；输入法正在选字时的回车不算
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (!busy) void send(draft);
+    }
+  };
+  const sendButton = (size: string) =>
+    busy ? (
+      <button
+        type="submit"
+        aria-label={t.stop}
+        title={t.stop}
+        className={`flex ${size} shrink-0 items-center justify-center border border-white/40 text-white transition-colors hover:border-clay-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600`}
+      >
+        <i aria-hidden className="block size-3 bg-current" />
+      </button>
+    ) : (
+      <button
+        type="submit"
+        aria-label={t.send}
+        title={t.send}
+        disabled={!draft.trim() || !available}
+        className={`flex ${size} shrink-0 items-center justify-center bg-gold text-on-gold transition-[background-color,opacity] hover:bg-gold-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:opacity-35`}
+      >
+        <IconArrowUp className="text-lg" />
+      </button>
+    );
+
+  // 还没开始时：白底的输入框（和首页的搜索框一样）；对话里：深色的输入框，和这一页一个颜色
   const composer = (
     <form onSubmit={submit} className={`w-full ${chatting ? "" : "mt-10"}`}>
-      <div className="flex items-end gap-2 border border-white/20 bg-night/70 p-2 backdrop-blur-sm transition-colors focus-within:border-clay-600/80">
+      <div
+        className={`flex items-end gap-2 p-2 transition-colors ${
+          chatting
+            ? "border border-white/15 bg-[#0b1526]/95 shadow-[0_-18px_40px_-24px_rgb(0_0_0/0.9)] backdrop-blur-md focus-within:border-clay-600/70"
+            : "border border-white/20 bg-night/70 backdrop-blur-sm focus-within:border-clay-600/80"
+        }`}
+      >
         <label className="min-w-0 flex-1">
           <span className="sr-only">{t.placeholder}</span>
           <textarea
             ref={input}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              // 回车发送，Shift + 回车换行；输入法正在选字时的回车不算
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                if (!busy) void send(draft);
-              }
-            }}
+            onKeyDown={onKeyDown}
             rows={1}
             maxLength={2000}
-            placeholder={chatting ? t.followUp : t.placeholder}
-            className="block max-h-52 min-h-12 w-full resize-none bg-white px-4 py-3 text-left font-serif text-base leading-6 text-[#1a150e] placeholder:text-[#8a8278] focus:outline-none"
+            placeholder={chatting ? (narrow ? t.dockHint : t.followUp) : t.placeholder}
+            className={`block max-h-52 min-h-12 w-full resize-none px-4 py-3 text-left font-serif text-base leading-6 focus:outline-none ${
+              chatting ? "bg-transparent text-white placeholder:text-white/40" : "bg-white text-[#1a150e] placeholder:text-[#8a8278]"
+            }`}
           />
         </label>
-        {busy ? (
-          <button
-            type="submit"
-            aria-label={t.stop}
-            title={t.stop}
-            className="flex size-12 shrink-0 items-center justify-center border border-white/40 text-white transition-colors hover:border-clay-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600"
-          >
-            <i aria-hidden className="block size-3 bg-current" />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            aria-label={t.send}
-            title={t.send}
-            disabled={!draft.trim() || !available}
-            className="flex size-12 shrink-0 items-center justify-center bg-gold text-on-gold transition-colors hover:bg-gold-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:opacity-40"
-          >
-            <IconArrowUp className="text-lg" />
-          </button>
-        )}
+        {sendButton("size-12")}
       </div>
     </form>
   );
@@ -417,134 +470,287 @@ export function CopilotChat({
     </p>
   );
 
+  const noticeMessage = notice !== null ? messages.find((message) => message.id === notice) : undefined;
+  const showDock = available === true && offscreen && (chatting || hasTrip);
+
   return (
-    <section id="plan-copilot" className="theme-dark relative -mx-5 scroll-mt-16 overflow-hidden bg-night text-white sm:-mx-10 print:hidden">
-      {photo && <CommonsImage src={photo.src} alt="" fill priority sizes="100vw" className="animate-drift object-cover" />}
-      {/* 照片上压一层夜色，保证字看得清；开始对话以后压得更深，长回复读着不累 */}
-      <div aria-hidden className={`absolute inset-0 transition-colors duration-700 ${chatting ? "bg-night/90" : "bg-black/55"}`} />
-
-      {!chatting ? (
-        <div className="relative mx-auto flex min-h-[560px] max-w-4xl flex-col items-center justify-center px-5 py-16 text-center sm:px-10 sm:py-24">
-          <p className="eyebrow text-clay-600">{t.eyebrow}</p>
-          <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.4rem)] leading-[1.12] text-balance [word-break:keep-all]">{t.title}</h1>
-          <p className="mt-6 max-w-2xl text-[15px] leading-8 text-white/80">{t.intro}</p>
-          {composer}
-          <ul className="mt-5 grid w-full gap-2 sm:grid-cols-3">
-            {t.examples.map((example) => (
-              <li key={example}>
-                <button
-                  type="button"
-                  onClick={() => void send(example)}
-                  disabled={!available}
-                  className="h-full w-full border border-white/20 bg-night/40 px-4 py-3 text-left font-serif text-[14px] leading-6 text-white/85 transition-colors hover:border-clay-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:cursor-default disabled:hover:border-white/20"
-                >
-                  {example}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {footer}
-          <p className="mt-6 max-w-2xl text-[11px] leading-5 text-white/55">{t.note}</p>
-        </div>
-      ) : (
-        <div className="relative mx-auto flex max-w-3xl flex-col px-5 pt-6 pb-6 sm:px-8 sm:pt-8">
-          <header className="flex items-center justify-between gap-4 border-b border-white/12 pb-3">
-            <h1 className="min-w-0 truncate font-serif text-lg text-white/90">
-              <span className="mr-2.5 text-clay-600">{t.name}</span>
-              <span className="text-white/60">{t.title}</span>
-            </h1>
-            <button
-              type="button"
-              onClick={restart}
-              className="shrink-0 border border-white/25 px-3 py-1.5 text-[12px] tracking-[0.06em] text-white/85 transition-colors hover:border-clay-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600"
-            >
-              {t.newChat}
-            </button>
-          </header>
-
-          <div className="relative">
-            <div
-              ref={scroller}
-              onScroll={onScroll}
-              className="h-[min(66vh,680px)] min-h-[380px] overflow-y-auto overscroll-contain py-6 pr-1 [scrollbar-color:rgba(255,255,255,0.2)_transparent] [scrollbar-width:thin]"
-            >
-              <ol className="space-y-7" aria-live="polite">
-                {messages.map((message) => (
-                  <li key={message.id}>
-                    {message.role === "user" ? (
-                      <div className="flex justify-end">
-                        <p className="max-w-[85%] border border-white/10 bg-paper-deep px-4 py-2.5 text-[15px] leading-7 whitespace-pre-line text-white">
-                          {message.text}
-                        </p>
-                      </div>
-                    ) : message.role === "note" ? (
-                      <p className="flex flex-wrap items-center gap-3 border-l-2 border-clay-600/60 pl-3 text-[13px] leading-6 text-white/70">
-                        <span>{message.text}</span>
-                        {message.retry && (
-                          <button
-                            type="button"
-                            onClick={() => retry(message.retry!)}
-                            disabled={busy || !available}
-                            className="link-line text-clay-600 disabled:opacity-50"
-                          >
-                            {t.retry}
-                          </button>
-                        )}
-                      </p>
-                    ) : (
-                      <CopilotMessage
-                        message={message}
-                        t={t}
-                        english={english}
-                        animate={message.id === revealing}
-                        latest={message.id === lastCopilot?.id && settled}
-                        onRevealed={() => setRevealing((current) => (current === message.id ? null : current))}
-                        onGrow={follow}
-                        onSend={(said) => void send(said)}
-                      />
-                    )}
-                  </li>
-                ))}
-                {busy && (
-                  <li>
-                    <ChatProgress progress={progress ?? { steps: [], started: Date.now() }} english={english} text={t} />
-                  </li>
-                )}
-              </ol>
-              {oldTripBelow && <p className="mt-6 text-xs leading-6 text-white/65">{t.oldTrip}</p>}
+    <>
+      <section
+        ref={sectionRef}
+        id="plan-copilot"
+        className="theme-dark relative -mx-5 scroll-mt-16 overflow-clip bg-night text-white sm:-mx-10 print:hidden"
+      >
+        {!chatting ? (
+          <>
+            {photo && <CommonsImage src={photo.src} alt="" fill priority sizes="100vw" className="animate-drift object-cover" />}
+            <div aria-hidden className="absolute inset-0 bg-black/55" />
+          </>
+        ) : (
+          photo && (
+            // 对话里：照片只留在最上面一截，往下慢慢没进夜色里（像封面），对话读起来不累
+            <div aria-hidden className="absolute inset-x-0 top-0 h-[460px] overflow-hidden">
+              <CommonsImage src={photo.src} alt="" fill sizes="100vw" className="object-cover opacity-60" />
+              <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgb(0_8_21/0.55)_0%,rgb(0_8_21/0.82)_45%,rgb(0_8_21)_100%)]" />
             </div>
-            {awayFromBottom && (
+          )
+        )}
+
+        {!chatting ? (
+          <div className="relative mx-auto flex min-h-[560px] max-w-4xl flex-col items-center justify-center px-5 py-16 text-center sm:px-10 sm:py-24">
+            <p className="eyebrow text-clay-600">{t.eyebrow}</p>
+            <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.4rem)] leading-[1.12] text-balance [word-break:keep-all]">{t.title}</h1>
+            <p className="mt-6 max-w-2xl text-[15px] leading-8 text-white/80">{t.intro}</p>
+            {composer}
+            <ul className="mt-5 grid w-full gap-2 sm:grid-cols-3">
+              {t.examples.map((example) => (
+                <li key={example}>
+                  <button
+                    type="button"
+                    onClick={() => void send(example)}
+                    disabled={!available}
+                    className="h-full w-full border border-white/20 bg-night/40 px-4 py-3 text-left font-serif text-[14px] leading-6 text-white/85 transition-colors hover:border-clay-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:cursor-default disabled:hover:border-white/20"
+                  >
+                    {example}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {footer}
+            <p className="mt-6 max-w-2xl text-[11px] leading-5 text-white/55">{t.note}</p>
+          </div>
+        ) : (
+          <div className="relative mx-auto flex max-w-3xl flex-col px-5 pt-28 sm:px-8 sm:pt-32">
+            <header className="flex items-end justify-between gap-4 border-b border-white/12 pb-4">
+              <div className="min-w-0">
+                <p className="eyebrow text-clay-600">{t.name}</p>
+                <h1 className="mt-2 truncate font-serif text-[clamp(1.35rem,2.4vw,1.75rem)] leading-tight text-white/92">{t.title}</h1>
+              </div>
               <button
                 type="button"
-                onClick={() => {
-                  stick.current = true;
-                  setAwayFromBottom(false);
-                  toBottom(true);
-                }}
-                className="absolute right-0 bottom-3 flex items-center gap-1.5 border border-white/25 bg-night/90 px-3 py-1.5 text-[12px] text-white/85 backdrop-blur-sm transition-colors hover:border-clay-600"
+                onClick={restart}
+                className="shrink-0 border border-white/25 px-3 py-1.5 text-[12px] tracking-[0.06em] text-white/85 transition-colors hover:border-clay-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600"
               >
-                <IconArrowDown />
-                {t.latest}
+                {t.newChat}
+              </button>
+            </header>
+
+            {hiddenCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowEarlier(true)}
+                className="mt-6 flex items-center gap-3 self-start text-[12px] text-white/55 transition-colors hover:text-white"
+              >
+                <span aria-hidden className="h-px w-6 bg-white/25" />
+                {fill(t.earlier, { n: hiddenCount })}
               </button>
             )}
-          </div>
 
-          {composer}
-          {footer}
+            <ol className="space-y-8 py-8" aria-live="polite">
+              {visible.map((message) => (
+                <li key={message.id} id={`chat-msg-${message.id}`} className="scroll-mt-32">
+                  {message.role === "user" ? (
+                    <div className="flex justify-end">
+                      <p className="max-w-[85%] border border-white/10 bg-white/[0.07] px-4 py-2.5 text-[15px] leading-7 whitespace-pre-line text-white">
+                        {message.text}
+                      </p>
+                    </div>
+                  ) : message.role === "note" ? (
+                    <NoteLine message={message} t={t} disabled={busy || !available} onRetry={retry} />
+                  ) : (
+                    <CopilotMessage
+                      message={message}
+                      t={t}
+                      english={english}
+                      animate={message.id === revealing}
+                      latest={message.id === lastCopilot?.id && settled}
+                      onRevealed={() => setRevealing((current) => (current === message.id ? null : current))}
+                      onSend={(said) => void send(said)}
+                    />
+                  )}
+                </li>
+              ))}
+              {busy && (
+                <li>
+                  <ChatProgress progress={progress ?? { steps: [], started: Date.now() }} english={english} text={t} />
+                </li>
+              )}
+            </ol>
+            {oldTripBelow && <p className="-mt-2 mb-6 text-xs leading-6 text-white/65">{t.oldTrip}</p>}
+
+            {/* 输入框粘在屏幕底部（对话长了也一直看得见），上面一层渐变把滚过去的字压暗 */}
+            <div className="sticky bottom-0 z-10 -mx-5 bg-[linear-gradient(to_top,rgb(0_8_21)_55%,rgb(0_8_21/0))] px-5 pt-6 pb-5 sm:-mx-8 sm:px-8">
+              {composer}
+              {footer}
+            </div>
+          </div>
+        )}
+        {photo && (
+          <a
+            href={photo.href}
+            target="_blank"
+            rel="noreferrer"
+            className={`absolute right-4 text-[10px] tracking-[0.06em] text-white/55 hover:text-white sm:right-10 ${chatting ? "top-20 hidden sm:block" : "bottom-3"}`}
+          >
+            {photo.caption} · {photo.credit}
+          </a>
+        )}
+      </section>
+
+      {/* 12-01：翻到行程里了，底部一条输入条，随时能接着说（“第三天轻松一点”）；回复到了在上面出一张小卡片 */}
+      {showDock && (
+        // 手机上靠左（右下角留给“回到顶部”）；平板居中；宽屏和左边的行程一样宽、对齐，不挡右边的地图
+        <div className="theme-dark dock-in fixed right-[4.5rem] bottom-3 left-3 z-40 bg-transparent sm:right-auto sm:bottom-6 sm:left-1/2 sm:w-[min(40rem,calc(100vw-14rem))] sm:-translate-x-1/2 lg:left-[max(2.5rem,calc((100vw-1600px)/2+2.5rem))] lg:w-[calc((min(100vw,1600px)-8.5rem)*7/12)] lg:translate-x-0 print:hidden">
+          {noticeMessage && (
+            <DockNotice
+              message={noticeMessage}
+              t={t}
+              english={english}
+              onOpen={() => {
+                setNotice(null);
+                document.getElementById(`chat-msg-${noticeMessage.id}`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+              }}
+              onDismiss={() => setNotice(null)}
+              onSend={(said) => void send(said)}
+              onRetry={retry}
+              disabled={busy}
+            />
+          )}
+          <form
+            onSubmit={submit}
+            className="flex items-end gap-1.5 border border-white/15 bg-[#0b1526]/95 p-1.5 text-white shadow-[0_24px_60px_-18px_rgb(0_0_0/0.85)] backdrop-blur-md transition-colors focus-within:border-clay-600/70"
+          >
+            <button
+              type="button"
+              onClick={() => sectionRef.current?.scrollIntoView({ block: "end", behavior: "smooth" })}
+              title={t.dockOpen}
+              className="hidden h-10 shrink-0 items-center px-2.5 font-serif text-[14px] text-clay-600 transition-colors hover:text-clay-700 sm:flex"
+            >
+              {t.name}
+            </button>
+            {busy ? (
+              <p className="flex min-h-10 min-w-0 flex-1 items-center gap-3 px-3 text-[13px]" aria-live="polite">
+                <span className="chat-shimmer truncate">
+                  {progress?.steps.at(-1) ? (t.working as Record<Step, string>)[progress.steps.at(-1)!] : t.thinking}
+                </span>
+              </p>
+            ) : (
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">{t.followUp}</span>
+                <textarea
+                  ref={dockInput}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={onKeyDown}
+                  rows={1}
+                  maxLength={2000}
+                  placeholder={chatting ? t.dockHint : t.dockStart}
+                  className="block max-h-32 min-h-10 w-full resize-none bg-transparent px-2.5 py-2 font-serif text-[15px] leading-6 text-white placeholder:text-white/40 focus:outline-none"
+                />
+              </label>
+            )}
+            {sendButton("size-10")}
+          </form>
         </div>
       )}
-      {photo && !chatting && (
-        <a
-          href={photo.href}
-          target="_blank"
-          rel="noreferrer"
-          className="absolute right-4 bottom-3 text-[10px] tracking-[0.06em] text-white/55 hover:text-white sm:right-10"
-        >
-          {photo.caption} · {photo.credit}
-        </a>
-      )}
-    </section>
+    </>
   );
+}
+
+/** 最近几条对话一直显示，更早的收起来 */
+const RECENT = 4;
+
+/** 网站自己说的一句：停下了、出错了（能再试一次） */
+function NoteLine({ message, t, disabled, onRetry }: { message: Message; t: ChatText; disabled: boolean; onRetry: (said: string) => void }) {
+  return (
+    <p className="flex flex-wrap items-center gap-3 border-l-2 border-clay-600/60 pl-3 text-[13px] leading-6 text-white/70">
+      <span>{message.text}</span>
+      {message.retry && (
+        <button type="button" onClick={() => onRetry(message.retry!)} disabled={disabled} className="link-line text-clay-600 disabled:opacity-50">
+          {t.retry}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** 在底部输入条那里说的：回复到了先在上面出一张小卡片（第一段话、追问的选项），点“看完整对话”滚上去 */
+function DockNotice({
+  message,
+  t,
+  english,
+  onOpen,
+  onDismiss,
+  onSend,
+  onRetry,
+  disabled,
+}: {
+  message: Message;
+  t: ChatText;
+  english: boolean;
+  onOpen: () => void;
+  onDismiss: () => void;
+  onSend: (said: string) => void;
+  onRetry: (said: string) => void;
+  disabled: boolean;
+}) {
+  const first = useMemo(() => replyBlocks(message.text).find((block) => block.kind === "para"), [message.text]);
+  const options = message.question?.options ?? [];
+  return (
+    <div className="chat-in mb-2 border border-white/12 bg-[#0b1526]/95 p-4 text-white shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9)] backdrop-blur-md">
+      <div className="flex items-start justify-between gap-3">
+        <p className="eyebrow text-clay-600">
+          {t.name}
+          {message.applied && <span className="ml-3 normal-case tracking-normal text-pine-600">{t.dockUpdated}</span>}
+        </p>
+        <button type="button" onClick={onDismiss} aria-label={t.dismiss} title={t.dismiss} className="-mt-1 -mr-1 p-1 text-white/50 hover:text-white">
+          <IconClose />
+        </button>
+      </div>
+      {message.role === "note" ? (
+        <div className="mt-2">
+          <NoteLine message={message} t={t} disabled={disabled} onRetry={onRetry} />
+        </div>
+      ) : (
+        <p className="mt-2 line-clamp-3 font-serif text-[15px] leading-7 text-white/90">{first?.kind === "para" ? first.text : message.text}</p>
+      )}
+      {options.length > 0 && (
+        <ol className="mt-3 flex flex-wrap gap-1.5">
+          {options.slice(0, 4).map((option, index) => {
+            const label = option.label ?? (english ? option.en : option.zh) ?? "";
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => onSend(label)}
+                  disabled={disabled}
+                  className="flex min-h-9 items-baseline gap-2 border border-white/20 px-3 py-1.5 text-[13px] transition-colors hover:border-clay-600"
+                >
+                  <span className="font-serif text-clay-600 tabular-nums">{index + 1}</span>
+                  {label}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <button type="button" onClick={onOpen} className="link-line mt-3 text-[12px] text-white/70 hover:text-white">
+        {t.dockOpen}
+      </button>
+    </div>
+  );
+}
+
+/** 回复里连着的几天合成一组（一排每天的卡片），别的块照旧 */
+type Group = { kind: "days"; days: DayBlock[] } | { kind: "block"; block: ReplyBlock };
+
+function groupBlocks(blocks: ReplyBlock[]): Group[] {
+  const groups: Group[] = [];
+  for (const block of blocks) {
+    const previous = groups.at(-1);
+    if (block.kind === "day" && previous?.kind === "days") previous.days.push(block);
+    else groups.push(block.kind === "day" ? { kind: "days", days: [block] } : { kind: "block", block });
+  }
+  return groups;
 }
 
 /** 一条 Copilot 回复：按块排版，新的一块一块出；下面是这一轮谁做了什么、追问的选项、复制和看行程、接着说的例子 */
@@ -555,7 +761,6 @@ function CopilotMessage({
   animate,
   latest,
   onRevealed,
-  onGrow,
   onSend,
 }: {
   message: Message;
@@ -564,31 +769,27 @@ function CopilotMessage({
   animate: boolean;
   latest: boolean;
   onRevealed: () => void;
-  onGrow: () => void;
   onSend: (said: string) => void;
 }) {
-  const blocks = useMemo(() => replyBlocks(message.text), [message.text]);
+  const groups = useMemo(() => groupBlocks(replyBlocks(message.text)), [message.text]);
   // 父组件每次渲染都给新的回调：放进 ref，免得一块一块出的计时器被重置
   const revealed = useRef(onRevealed);
   useEffect(() => {
     revealed.current = onRevealed;
   }, [onRevealed]);
-  const [shown, setShown] = useState(() => (animate && !reducedMotion() ? 1 : blocks.length));
-  const done = shown >= blocks.length;
+  const [shown, setShown] = useState(() => (animate && !reducedMotion() ? 1 : groups.length));
+  const done = shown >= groups.length;
   useEffect(() => {
     if (done) {
       revealed.current();
       return;
     }
-    // 一块一块出：长的一天（站多）停得久一点，整条回复一般一两秒出完
-    const block = blocks[shown - 1];
-    const wait = block?.kind === "day" ? 90 + block.stops.length * 30 : 110;
+    // 一块一块出：每天的卡片那一组停得久一点，整条回复一般一两秒出完
+    const group = groups[shown - 1];
+    const wait = group?.kind === "days" ? 160 + group.days.length * 60 : 110;
     const timer = setTimeout(() => setShown((count) => count + 1), wait);
     return () => clearTimeout(timer);
-  }, [shown, done, blocks]);
-  useLayoutEffect(() => {
-    onGrow();
-  }, [shown, onGrow]);
+  }, [shown, done, groups]);
 
   const [copied, setCopied] = useState(false);
   const copy = () => {
@@ -603,9 +804,13 @@ function CopilotMessage({
     <article className="text-left">
       {message.steps && message.steps.length > 0 && <AgentSteps steps={message.steps} ms={message.ms} t={t} />}
       <div className="space-y-3.5">
-        {blocks.slice(0, shown).map((block, index) => (
+        {groups.slice(0, shown).map((group, index) => (
           <div key={index} className={animate ? "chat-in" : undefined}>
-            <Block block={block} t={t} />
+            {group.kind === "days" ? (
+              <DayStrip days={group.days} t={t} english={english} linked={Boolean(message.applied)} />
+            ) : (
+              <Block block={group.block} t={t} />
+            )}
           </div>
         ))}
       </div>
@@ -668,6 +873,86 @@ function CopilotMessage({
   );
 }
 
+/**
+ * 12-01：回复里的每天不再逐站列一长串（下面的行程页里已经有了），排成一排卡片：第几天、日期、去哪几站、住哪，
+ * 每天一种颜色（和行程页、地图一样），点一张跳到行程页的那一天；想看逐站的时间再展开
+ */
+function DayStrip({ days, t, english, linked }: { days: DayBlock[]; t: ChatText; english: boolean; linked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const sep = english ? ", " : "、";
+  return (
+    <section className="pt-1">
+      {/* 一格一格用边框拼（不用 gap 透出底色）：最后一排没排满时空着的地方不会是一块灰 */}
+      <ol
+        className={`grid border-t border-l border-white/10 ${
+          days.length === 1
+            ? "grid-cols-1"
+            : days.length === 2
+              ? "grid-cols-2"
+              : days.length === 4
+                ? "grid-cols-2 sm:grid-cols-4"
+                : "grid-cols-2 sm:grid-cols-3"
+        }`}
+      >
+        {days.map((day, index) => {
+          const n = Number(/\d+/.exec(day.title)?.[0] ?? index + 1);
+          const names = day.stops.map((stop) => stop.name);
+          const shownNames = names.slice(0, 3).join(sep);
+          const summary = names.length
+            ? names.length > 3
+              ? `${shownNames} ${fill(t.moreStops, { n: names.length - 3 })}`
+              : shownNames
+            : (day.rest ?? day.end ?? "");
+          const target = () => document.getElementById(`plan-day-${n - 1}`);
+          return (
+            <li key={day.title} className="border-r border-b border-white/10">
+              <button
+                type="button"
+                disabled={!linked}
+                onClick={() => target()?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" })}
+                className="group flex h-full w-full flex-col p-3.5 text-left transition-colors enabled:hover:bg-white/[0.045] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-clay-600 disabled:cursor-default"
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <span className="flex items-center gap-2.5">
+                    <span className="font-serif text-[26px] leading-none text-white tabular-nums lining-nums">{String(n).padStart(2, "0")}</span>
+                    <span aria-hidden className="h-[3px] w-5" style={{ backgroundColor: dayColor(n - 1) }} />
+                  </span>
+                  <span className="truncate text-[11px] text-white/50">{day.detail}</span>
+                </span>
+                <span className="mt-3 line-clamp-3 font-serif text-[14px] leading-6 text-white/88">{summary}</span>
+                {day.stay && (
+                  <span className="mt-auto block truncate pt-2.5 text-[12px] text-white/50">
+                    <span className="mr-1.5 text-clay-600">{t.stay}</span>
+                    {day.stay}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-white/55 transition-colors hover:text-white"
+      >
+        {open ? t.hideTimes : t.showTimes}
+        <span aria-hidden className={`transition-transform ${open ? "-rotate-90" : "rotate-90"}`}>
+          ›
+        </span>
+      </button>
+      {open && (
+        <div className="chat-in mt-3 space-y-3.5">
+          {days.map((day) => (
+            <DayRoute key={day.title} day={day} t={t} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 const CopyGlyph = () => (
   <svg viewBox="0 0 16 16" aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.3}>
     <rect x="5.5" y="5.5" width="8" height="8" />
@@ -693,18 +978,31 @@ function linkify(textOf: string): ReactNode {
 function Block({ block, t }: { block: ReplyBlock; t: ChatText }) {
   if (block.kind === "day") return <DayRoute day={block} t={t} />;
   if (block.kind === "heading") return <h3 className="pt-1 text-[13px] tracking-[0.04em] text-clay-600">{block.text}</h3>;
-  if (block.kind === "list")
-    return (
+  if (block.kind === "list") return <ListBlock items={block.items} t={t} />;
+  return <p className="font-serif text-[16px] leading-8 text-white/92">{linkify(block.text)}</p>;
+}
+
+/** 列表：超过五条的先收起来（“没排进去的”常常有十几条），留前四条 */
+function ListBlock({ items, t }: { items: string[]; t: ChatText }) {
+  const [open, setOpen] = useState(false);
+  const shown = open || items.length <= 5 ? items : items.slice(0, 4);
+  return (
+    <div>
       <ul className="space-y-1.5">
-        {block.items.map((item, index) => (
+        {shown.map((item, index) => (
           <li key={index} className="relative pl-4 font-serif text-[15px] leading-7 text-white/85">
             <i aria-hidden className="absolute top-[0.8em] left-0 block h-px w-2 bg-clay-600/70" />
             {linkify(item)}
           </li>
         ))}
       </ul>
-    );
-  return <p className="font-serif text-[16px] leading-8 text-white/92">{linkify(block.text)}</p>;
+      {shown.length < items.length && (
+        <button type="button" onClick={() => setOpen(true)} className="mt-1.5 pl-4 text-[12px] text-white/55 transition-colors hover:text-white">
+          {fill(t.moreItems, { n: items.length - shown.length })}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**

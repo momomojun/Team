@@ -14,8 +14,6 @@ import {
   IconChevronRight,
   IconGrip,
   IconPause,
-  IconSunrise,
-  IconSunset,
 } from "@/components/icons";
 import type { AttractionWithPhoto } from "@/data/attractions";
 import type { ParkAlert } from "@/lib/alert-match";
@@ -74,11 +72,30 @@ const REST_WAIT_MIN = 90;
 const REST_MAX_DRIVE = 40;
 const REST_MIN_STAY = 45;
 
-/** 时间线三列：拖动把手、时间、内容；出发 / 开车 / 回住处的行也用同样的列宽，才能对齐 */
-const gripCol = "w-4 shrink-0";
-const timeCol = "w-[3.75rem] shrink-0 text-right tabular-nums";
-/** 开始时间：大号等宽数字（衬线字体的数字高低不齐，不好认） */
-const clock = "block text-[17px] leading-6 font-medium text-ink";
+/**
+ * 时间线几列：拖动把手（手机上拖不了，不显示）、时间、路线上的节点、内容；出发 / 开车 / 回住处的行也用同样的列宽，才能对齐。
+ * 12-01 改版：节点串在一条这天颜色的竖线上（位置 = 行的左边距 + 把手 + 时间 + 节点的一半），每一站是带编号的圆点
+ */
+const gripCol = "hidden w-4 shrink-0 sm:block";
+const timeCol = "w-[3.5rem] shrink-0 text-right tabular-nums sm:w-[4.5rem]";
+const nodeCol = "flex w-6 shrink-0 justify-center";
+const spineLeft = "left-[5.375rem] sm:left-[8.125rem]";
+/** 内容从哪儿开始（公告跟内容对齐） */
+const contentPad = "pl-[6.875rem] sm:pl-[9.625rem]";
+/** 开始时间：大号衬线数字，lining-nums 让数字一样高 */
+const clock = "block font-serif text-[18px] leading-6 text-ink lining-nums tabular-nums sm:text-[21px]";
+
+/** 英文的 12 小时制（“7:34 a.m.”）：a.m. / p.m. 用小字另起一行，大号的数字不会被挤成两行 */
+function ClockText({ value }: { value: string }) {
+  const match = /^(.+?)\s*([ap]\.m\.)$/i.exec(value);
+  if (!match) return <>{value}</>;
+  return (
+    <>
+      {match[1]}
+      <span className="block font-sans text-[10px] leading-3 tracking-[0.08em] text-mute">{match[2]}</span>
+    </>
+  );
+}
 
 export function DayCard({
   view,
@@ -104,6 +121,7 @@ export function DayCard({
   weather,
   alertsFor,
   photos = [],
+  thumb,
 }: {
   view: DayView;
   /** 这天在整个行程地图上的颜色 */
@@ -143,6 +161,8 @@ export function DayCard({
   alertsFor: (stop: AttractionWithPhoto) => ParkAlert[];
   /** 这天开头的照片横幅：这天最重要的几站（最多三张，图集还没取到时是空的） */
   photos?: { photo: Photo; name: string }[];
+  /** 每一站的小照片（图集还没取到时没有） */
+  thumb?: (stop: AttractionWithPhoto) => Photo | undefined;
 }) {
   const t = text.plan;
   const { day, rows, sun, timeline, from } = view;
@@ -395,56 +415,72 @@ export function DayCard({
           </p>
         </div>
       )}
-      <header className="flex flex-wrap items-start justify-between gap-4 py-5">
-        <div className="flex items-baseline gap-4">
+      {/* 12-01：标题一行（哪座公园、第几天、日期），右边几个数字（活动、开车、日出、日落）；天气、穿衣和这天的路线放在下面一行 */}
+      <header className="grid gap-x-10 gap-y-5 pt-7 pb-5 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="flex items-end gap-4">
           {photos.length === 0 && (
-            <span className="font-serif text-4xl leading-none text-clay-700 tabular-nums">{String(day + 1).padStart(2, "0")}</span>
+            <span className="font-serif text-5xl leading-[0.85] text-clay-700 tabular-nums lining-nums">{String(day + 1).padStart(2, "0")}</span>
           )}
-          <div>
-            <h2 className="flex items-center gap-2 font-serif text-xl">
-              <span aria-hidden className="inline-block h-[3px] w-5" style={{ backgroundColor: color }} />
-              {fill(t.day, { n: day + 1 })}{" "}
-              {dateLabel && <span className="ml-1 font-sans text-sm text-mute">{dateLabel}</span>}
+          <div className="min-w-0">
+            {parkNames.length > 0 && <p className="eyebrow text-clay-600">{parkNames.join(" · ")}</p>}
+            <h2 className="mt-2 flex flex-wrap items-baseline gap-x-3 font-serif text-[clamp(1.6rem,2.4vw,2.1rem)] leading-tight">
+              <span className="inline-flex items-center gap-2.5">
+                <span aria-hidden className="inline-block h-[3px] w-6" style={{ backgroundColor: color }} />
+                {fill(t.day, { n: day + 1 })}
+              </span>
+              {dateLabel && <span className="font-sans text-sm text-mute">{dateLabel}</span>}
             </h2>
-            {parkNames.length > 0 && <p className="eyebrow mt-1.5 text-mute">{parkNames.join(" · ")}</p>}
           </div>
         </div>
-        <div className="space-y-1 text-right text-xs text-mute">
-          {weather && (
-            <p className="text-ink-soft">
-              <WeatherLine weather={weather} text={text} />
-            </p>
-          )}
-          {/* 穿衣、雨具：按这天的天气，再看要不要徒步、赶日出、晚上在外面 */}
-          {weather && rows.length > 0 && (
-            <p className="max-w-[22rem] text-ink-soft sm:ml-auto">
-              <GearLine gear={gearFor(weather, gearDayOf(view))} text={text} />
-            </p>
-          )}
-          {sun.kind === "normal" && (
-            <p className="inline-flex items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <IconSunrise className="text-sm" /> {fill(t.sunrise, { time: formatClock(sun.window.sunrise, text.units.clock) })}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <IconSunset className="text-sm" /> {fill(t.sunset, { time: formatClock(sun.window.sunset, text.units.clock) })}
-              </span>
-            </p>
-          )}
-          {sun.kind === "polar-day" && <p>{t.polarDay}</p>}
-          {sun.kind === "polar-night" && <p>{t.polarNight}</p>}
-          {rows.length > 0 && (
-            <p>{fill(t.summary, { active: duration(timeline.activeMin), drive: duration(timeline.driveMin) })}</p>
-          )}
+        {(rows.length > 0 || sun.kind === "normal") && (
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 min-[440px]:grid-cols-4 sm:border-0 sm:pt-0">
+            {[
+              ...(rows.length > 0
+                ? [
+                    [t.stats.active, duration(timeline.activeMin)],
+                    [t.stats.drive, duration(timeline.driveMin)],
+                  ]
+                : []),
+              ...(sun.kind === "normal"
+                ? [
+                    [t.stats.sunrise, formatClock(sun.window.sunrise, text.units.clock)],
+                    [t.stats.sunset, formatClock(sun.window.sunset, text.units.clock)],
+                  ]
+                : []),
+            ].map(([label, value]) => (
+              <div key={label} className="flex flex-col-reverse">
+                <dt className="mt-1.5 text-[11px] tracking-[0.08em] text-mute">{label}</dt>
+                <dd className="font-serif text-[19px] leading-none whitespace-nowrap text-ink lining-nums tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </header>
+
+      {(weather || sun.kind !== "normal" || routeUrl) && (
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-2 border-y border-line py-3 text-xs leading-6 text-ink-soft">
+          <div className="min-w-0 space-y-0.5">
+            {weather && (
+              <p>
+                <WeatherLine weather={weather} text={text} />
+              </p>
+            )}
+            {/* 穿衣、雨具：按这天的天气，再看要不要徒步、赶日出、晚上在外面 */}
+            {weather && rows.length > 0 && (
+              <p>
+                <GearLine gear={gearFor(weather, gearDayOf(view))} text={text} />
+              </p>
+            )}
+            {sun.kind === "polar-day" && <p>{t.polarDay}</p>}
+            {sun.kind === "polar-night" && <p>{t.polarNight}</p>}
+          </div>
           {routeUrl && (
-            <p className="print:hidden">
-              <a href={routeUrl} target="_blank" rel="noreferrer" className="link-line text-ink-soft">
-                {t.dayRoute}
-              </a>
-            </p>
+            <a href={routeUrl} target="_blank" rel="noreferrer" className="link-line shrink-0 text-ink-soft print:hidden">
+              {t.dayRoute}
+            </a>
           )}
         </div>
-      </header>
+      )}
 
       {timeInfo.length > 0 && (
         <ul className="mb-4 space-y-1 border-l border-line pl-4 text-xs leading-5 text-ink-soft">
@@ -468,11 +504,19 @@ export function DayCard({
 
       <div className="space-y-4 pb-8">
         {header}
+        <div className="relative">
+        {/* 这天的路线：一条这天颜色的竖线，从早上出发串到晚上回住处 */}
+        {rows.length > 0 && (
+          <span aria-hidden className={`pointer-events-none absolute top-4 bottom-4 w-px ${spineLeft}`} style={{ backgroundColor: color, opacity: 0.45 }} />
+        )}
         {from && timeline.departAt !== undefined && (
-          <div className="flex items-center gap-3 px-1.5">
+          <div className="flex items-center gap-3 px-1.5 pb-1">
             <span className={gripCol} aria-hidden />
             <span className={timeCol}>
-              <span className={clock}>{formatClock(timeline.departAt, text.units.clock)}</span>
+              <span className={clock}><ClockText value={formatClock(timeline.departAt, text.units.clock)} /></span>
+            </span>
+            <span className={nodeCol} aria-hidden>
+              <span className="relative block size-2.5 bg-paper ring-1 ring-current" style={{ color }} />
             </span>
             <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
               <IconBed className="shrink-0 text-base text-mute" />
@@ -549,9 +593,10 @@ export function DayCard({
                   }`}
                 >
                   {entry.driveMin > 0 && (
-                    <p className="flex items-center gap-3 px-1.5 py-1 text-xs text-mute">
+                    <p className="flex items-center gap-3 px-1.5 py-1.5 text-xs text-mute">
                       <span className={gripCol} aria-hidden />
                       <span className={timeCol} aria-hidden />
+                      <span className={nodeCol} aria-hidden />
                       <span className="inline-flex items-center gap-1.5">
                         <IconCar className="text-sm" />{" "}
                         {entry.shuttle
@@ -564,9 +609,10 @@ export function DayCard({
                     </p>
                   )}
                   {entry.waitMin >= 30 && (
-                    <p className="flex items-center gap-3 px-1.5 py-1 text-xs text-mute">
+                    <p className="flex items-center gap-3 px-1.5 py-1.5 text-xs text-mute">
                       <span className={gripCol} aria-hidden />
                       <span className={timeCol} aria-hidden />
+                      <span className={nodeCol} aria-hidden />
                       <span className="inline-flex items-center gap-1.5">
                         <IconPause className="text-sm" />{" "}
                         {restBack(k) !== null && view.to
@@ -576,7 +622,7 @@ export function DayCard({
                     </p>
                   )}
                   <div
-                    className={`flex items-start gap-3 px-1.5 py-2.5 transition-colors ${
+                    className={`flex items-start gap-3 px-1.5 py-3 transition-colors ${
                       stop.id === selectedId ? "bg-paper-deep" : "hover:bg-paper-deep/60"
                     }`}
                     onMouseEnter={() => onHover?.(stop.id)}
@@ -590,7 +636,7 @@ export function DayCard({
                       <IconGrip />
                     </span>
                     <span className={timeCol}>
-                      <span className={`${clock} ${finished ? "text-mute" : ""}`}>{formatClock(entry.start, text.units.clock)}</span>
+                      <span className={`${clock} ${finished ? "text-mute" : ""}`}><ClockText value={formatClock(entry.start, text.units.clock)} /></span>
                       <span className="block text-[11px] leading-4 text-mute">{fill(t.until, { time: formatClock(entry.end, text.units.clock) })}</span>
                       {entry.zoneShift ? (
                         <span className="block text-[11px] leading-4 text-clay-700">
@@ -598,13 +644,43 @@ export function DayCard({
                         </span>
                       ) : null}
                     </span>
+                    {/* 路线上的节点：第几站；去过了是实心的勾，跳过的淡下去 */}
+                    <span className={`${nodeCol} pt-0.5`} aria-hidden>
+                      <span
+                        className={`relative flex size-[1.375rem] items-center justify-center rounded-full font-serif text-[12px] leading-none lining-nums ${
+                          item.status === "done" ? "text-paper" : item.status === "skipped" ? "bg-paper text-mute" : "bg-paper text-ink"
+                        }`}
+                        style={
+                          item.status === "done"
+                            ? { backgroundColor: color }
+                            : { boxShadow: `inset 0 0 0 1.5px ${item.status === "skipped" ? "var(--color-line)" : color}` }
+                        }
+                      >
+                        {item.status === "done" ? <IconCheck className="text-[11px]" /> : k + 1}
+                      </span>
+                    </span>
                     <button
                       type="button"
                       onClick={() => onSelect(stop.id)}
                       aria-expanded={openId === stop.id}
-                      className="group/stop min-w-0 flex-1 text-left"
+                      className="group/stop flex min-w-0 flex-1 gap-4 text-left"
                     >
-                      <p className={`font-serif text-base ${finished ? "text-mute" : ""} ${item.status === "done" ? "line-through" : ""}`}>
+                      {(() => {
+                        const photo = thumb?.(stop);
+                        return photo ? (
+                          <span className={`relative hidden h-[4.25rem] w-[5.75rem] shrink-0 overflow-hidden bg-paper-deep sm:block ${finished ? "opacity-50" : ""}`}>
+                            <CommonsImage
+                              src={photo.url}
+                              alt=""
+                              fill
+                              sizes="92px"
+                              className="object-cover transition-transform duration-700 ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover/stop:scale-[1.06]"
+                            />
+                          </span>
+                        ) : null;
+                      })()}
+                      <span className="block min-w-0 flex-1">
+                      <p className={`font-serif text-[19px] leading-7 ${finished ? "text-mute" : ""} ${item.status === "done" ? "line-through" : ""}`}>
                         <span
                           className="mr-2 inline-block size-1.5 rounded-full align-middle"
                           style={{ backgroundColor: KIND_COLORS[stop.kind] }}
@@ -638,16 +714,16 @@ export function DayCard({
                         </span>
                       </p>
                       {notes.length > 0 && (
-                        <span className="mt-2 flex flex-wrap gap-1.5">
+                        <span className="mt-2.5 flex flex-wrap gap-1.5">
                           {notes.map((note) => (
                             <span
                               key={note.text}
-                              className={`border px-1.5 py-0.5 text-[11px] ${
+                              className={`border-l-2 px-2 py-1 text-[11.5px] leading-5 ${
                                 note.tone === "serious"
                                   ? "border-alert bg-alert font-medium text-white"
                                   : note.tone === "warn"
-                                    ? "border-clay-600/40 text-clay-700"
-                                    : "border-line text-ink-soft"
+                                    ? "border-clay-600 bg-clay-50 text-clay-800"
+                                    : "border-line bg-paper-deep/70 text-ink-soft"
                               }`}
                             >
                               {note.text}
@@ -655,6 +731,7 @@ export function DayCard({
                           ))}
                         </span>
                       )}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -665,12 +742,12 @@ export function DayCard({
                       onClick={() =>
                         onEdit((trip) => setItemStatus(trip, day, index, item.status === "planned" ? "done" : "planned"))
                       }
-                      className={`mt-0.5 flex size-6 shrink-0 items-center justify-center border text-sm transition-colors ${
+                      className={`mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border text-sm transition-colors ${
                         item.status === "done"
                           ? "border-pine-600 bg-pine-600 text-paper"
                           : item.status === "skipped"
                             ? "border-line bg-paper-deep text-mute"
-                            : "border-ink/25 hover:border-pine-600"
+                            : "border-ink/25 hover:border-pine-600 hover:text-pine-600"
                       }`}
                     >
                       {item.status === "done" ? <IconCheck /> : item.status === "skipped" ? "–" : ""}
@@ -714,7 +791,7 @@ export function DayCard({
                     />
                   </div>
                   {alerts.length > 0 && (
-                    <ul className="space-y-1 pb-2 pl-[6.625rem] pr-10 text-xs leading-5">
+                    <ul className={`space-y-1 pr-10 pb-2 text-xs leading-5 ${contentPad}`}>
                       {alerts.map((alert) => (
                         <li key={alert.id}>
                           <a
@@ -737,7 +814,7 @@ export function DayCard({
                   )}
                   {openId === stop.id && (
                     <div
-                      className="pt-1 pb-3 pl-0 sm:pl-[6.625rem]"
+                      className="pt-1 pb-4 pl-0 sm:pl-[9.625rem]"
                       draggable
                       onDragStart={(event) => {
                         // 详情里选文字、点照片时不要拖动整行
@@ -761,9 +838,10 @@ export function DayCard({
         {view.to && timeline.returnAt !== undefined && rows.length > 0 && (
           <div>
             {timeline.returnDriveMin > 0 && (
-              <p className="flex items-center gap-3 px-1.5 py-1 text-xs text-mute">
+              <p className="flex items-center gap-3 px-1.5 py-1.5 text-xs text-mute">
                 <span className={gripCol} aria-hidden />
                 <span className={timeCol} aria-hidden />
+                <span className={nodeCol} aria-hidden />
                 <span className="inline-flex items-center gap-1.5">
                   <IconCar className="text-sm" />{" "}
                   {timeline.returnShuttle
@@ -778,7 +856,10 @@ export function DayCard({
             <div className="flex items-center gap-3 px-1.5 pt-1">
               <span className={gripCol} aria-hidden />
               <span className={timeCol}>
-                <span className={`${clock} ${timeline.lateReturn ? "text-clay-700" : ""}`}>{formatClock(timeline.returnAt, text.units.clock)}</span>
+                <span className={`${clock} ${timeline.lateReturn ? "text-clay-700" : ""}`}><ClockText value={formatClock(timeline.returnAt, text.units.clock)} /></span>
+              </span>
+              <span className={nodeCol} aria-hidden>
+                <span className="relative block size-2.5" style={{ backgroundColor: color }} />
               </span>
               <span className="flex min-w-0 items-center gap-1.5 text-sm text-ink-soft">
                 <IconBed className="shrink-0 text-base text-mute" />
@@ -787,6 +868,7 @@ export function DayCard({
             </div>
           </div>
         )}
+        </div>
 
         {footer}
       </div>

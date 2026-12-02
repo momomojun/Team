@@ -618,8 +618,23 @@ body {
 .cover-rise {
   animation: cover-rise 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+/* 行程页底部接着跟 Copilot 说的输入条：从下面浮上来（只动 transform，Tailwind 4 的 translate 是另一个属性，不打架） */
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dock-in {
+  animation: dock-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .cover-rise {
+  .cover-rise,
+  .dock-in {
     animation: none;
   }
   .chat-in {

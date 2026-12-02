@@ -1670,6 +1670,7 @@ export function Planner({
                 weather={dayWeather[view.day]}
                 alertsFor={(stop) => (alertsSoon(view.date) ? alertsOf(stop) : [])}
                 photos={dayPhotos(view, 3)}
+                thumb={(stop) => galleries[stop.park]?.[stop.id]?.[0]}
                 header={
                   view.day === 0 && view.rows.length > 0 ? (
                     <LodgingSelector
