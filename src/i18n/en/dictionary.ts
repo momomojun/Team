@@ -1683,7 +1683,7 @@ export const en: Dictionary = {
         answer: ["Opening the park guide", "Finding the right page", "Writing down the answer"],
         from: "from {m:month} {d}",
         month: "{m:month}",
-        days: "{n|day|days}",
+        days: "{n} {n|day|days}",
         origin: "from {origin}",
       },
       applied: "Added to your trip below ↓",

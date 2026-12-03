@@ -10,6 +10,7 @@
  * Copilot 的地址是 COPILOT_URL（默认 http://127.0.0.1:8765；8765 被别的程序占了就在 .env.local 里改，比如 :8766）。
  * 部署在 Vercel 上时连不到谁电脑上的 Copilot，GET 返回 available: false，对话框不出现，页面照旧能用
  */
+import { ndjsonRelay } from "@/lib/copilot/relay";
 import { copilotHeaders, HEALTH_TIMEOUT_MS } from "@/lib/copilot/upstream";
 
 const BASE = (process.env.COPILOT_URL || "http://127.0.0.1:8765").replace(/\/$/, "");
@@ -58,39 +59,15 @@ const shape = (session: string, reply: CopilotReply) => ({
   trip: reply.status === "planned" ? (reply.result?.trip ?? null) : null,
 });
 
-/** 边做边报：把 Copilot 的 NDJSON 一行行转给浏览器，最后一行换成浏览器要的样子 */
+/** 边做边报：把 Copilot 的 NDJSON 一行行转给浏览器，最后一行换成浏览器要的样子（转发本身在 lib/copilot/relay.ts） */
 function relay(session: string, upstream: Response): Response {
-  const reader = upstream.body!.getReader();
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let buffer = "";
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { value, done } = await reader.read();
-      if (done) {
-        controller.close();
-        return;
-      }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        if (!line.trim()) continue;
-        const event = JSON.parse(line) as { type: string; status?: unknown };
-        const out =
-          event.type === "reply"
-            ? { type: "reply", ...shape(session, event as unknown as CopilotReply) }
-            : event.type === "error"
-              ? { type: "error", error: event.status === 503 ? "model" : "copilot" }
-              : event;
-        controller.enqueue(encoder.encode(`${JSON.stringify(out)}\n`));
-      }
-    },
-    cancel() {
-      void reader.cancel();
-    },
-  });
-  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
+  return ndjsonRelay(upstream, (event) =>
+    event.type === "reply"
+      ? { type: "reply", ...shape(session, event as unknown as CopilotReply) }
+      : event.type === "error"
+        ? { type: "error", error: event.status === 503 ? "model" : "copilot" }
+        : event,
+  );
 }
 
 export async function POST(request: Request) {
