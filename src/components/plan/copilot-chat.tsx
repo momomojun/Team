@@ -501,20 +501,7 @@ export function CopilotChat({
             <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.4rem)] leading-[1.12] text-balance [word-break:keep-all]">{t.title}</h1>
             <p className="mt-6 max-w-2xl text-[15px] leading-8 text-white/80">{t.intro}</p>
             {composer}
-            <ul className="mt-5 grid w-full gap-2 sm:grid-cols-3">
-              {t.examples.map((example) => (
-                <li key={example}>
-                  <button
-                    type="button"
-                    onClick={() => void send(example)}
-                    disabled={!available}
-                    className="h-full w-full border border-white/20 bg-night/40 px-4 py-3 text-left font-serif text-[14px] leading-6 text-white/85 transition-colors hover:border-clay-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:cursor-default disabled:hover:border-white/20"
-                  >
-                    {example}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <ExampleTabs groups={t.exampleGroups} t={t} disabled={!available} onSend={(said) => void send(said)} />
             {footer}
             <p className="mt-6 max-w-2xl text-[11px] leading-5 text-white/55">{t.note}</p>
           </div>
@@ -653,6 +640,73 @@ export function CopilotChat({
         </div>
       )}
     </>
+  );
+}
+
+/** 模型做事的角色（金点）；行程引擎是确定的代码（白点） */
+const MODEL_ROLES = new Set(["dispatcher", "planner", "reviewer", "search_agent", "qa", "writer"]);
+
+/**
+ * 首屏的例句（12-03）：三组切换——有要求也能照顾（多 agent）、一句话排行程、先问问题。每张卡片下面写这一句会经过哪几个角色，
+ * 让第一次来的人一眼看出 Copilot 是几个 agent 分工做的，点一下就发出去
+ */
+function ExampleTabs({
+  groups,
+  t,
+  disabled,
+  onSend,
+}: {
+  groups: ChatText["exampleGroups"];
+  t: ChatText;
+  disabled: boolean;
+  onSend: (said: string) => void;
+}) {
+  const [active, setActive] = useState(0);
+  const roles = t.roles as Record<string, string>;
+  const group = groups[active] ?? groups[0];
+  return (
+    <div className="mt-6 w-full text-left">
+      <div role="tablist" aria-label={t.name} className="flex flex-wrap justify-center gap-x-6 gap-y-2 border-b border-white/12">
+        {groups.map((item, index) => (
+          <button
+            key={item.title}
+            type="button"
+            role="tab"
+            aria-selected={index === active}
+            onClick={() => setActive(index)}
+            className={`-mb-px border-b-2 px-1 pb-2.5 text-[13px] tracking-[0.06em] transition-colors ${
+              index === active ? "border-clay-600 text-white" : "border-transparent text-white/55 hover:text-white/85"
+            }`}
+          >
+            {item.title}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-[12px] leading-6 text-white/60">{group.note}</p>
+      <ul key={group.title} className="chat-in mt-3 grid gap-2 sm:grid-cols-3">
+        {group.items.map((item) => (
+          <li key={item.text}>
+            <button
+              type="button"
+              onClick={() => onSend(item.text)}
+              disabled={disabled}
+              className="flex h-full w-full flex-col border border-white/20 bg-night/40 px-4 py-3 text-left transition-colors hover:border-clay-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-clay-600 disabled:cursor-default disabled:hover:border-white/20"
+            >
+              <span className="font-serif text-[14px] leading-6 text-white/88">{item.text}</span>
+              <span className="mt-auto flex flex-wrap items-center gap-x-1.5 gap-y-1 pt-3 text-[11px] text-white/55">
+                {item.agents.map((who, index) => (
+                  <span key={who} className="inline-flex items-center gap-1.5">
+                    {index > 0 && <span aria-hidden className="text-white/25">›</span>}
+                    <i aria-hidden className={`inline-block size-1.5 rounded-full ${MODEL_ROLES.has(who) ? "bg-clay-600" : "bg-white/50"}`} />
+                    {roles[who] ?? who}
+                  </span>
+                ))}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

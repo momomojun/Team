@@ -138,7 +138,7 @@ flowchart LR
 | `copilot/nps_copilot/pipeline.py` | 把上面串起来；每轮写一条 JSONL 日志到 `copilot/runs/<日期>.jsonl`（Docker 里是 `/data/runs`） |
 | `copilot/nps_copilot/data_version.py` | 数据版本：网站数据、给 Copilot 的资料、各地叫法按内容算的 hash，公告关闭清单的快照，镜像的第二个标签（见“版本”一节） |
 | `copilot/nps_copilot/monitor.py` | `python -m nps_copilot stats`、`GET /stats`：按版本统计运行日志，按模型算调用、token 和花费（价格表 `PRICES`） |
-| `src/components/plan/copilot-chat.tsx`、`src/app/api/copilot/chat/route.ts`、`src/lib/copilot/relay.ts` | 网站行程页的对话框和中转接口（`relay.ts` 把 Copilot 的 NDJSON 一行行转给浏览器；一次至少交出一行，大的回复被拆成几块送到也不会卡住，12-03） |
+| `src/components/plan/copilot-chat.tsx`、`src/app/api/copilot/chat/route.ts`、`src/lib/copilot/relay.ts` | 网站行程页的对话框和中转接口（首屏的例句分三组：有要求也能照顾（多 agent）、一句话排行程、先问问题，写在字典的 `exampleGroups`，每句的 `agents` 是在网页里试过、实际经过的角色，12-03；`relay.ts` 把 Copilot 的 NDJSON 一行行转给浏览器；一次至少交出一行，大的回复被拆成几块送到也不会卡住，12-03） |
 | `copilot/nps_copilot/api.py`、`__main__.py`、`steps.py` | HTTP 服务（FastAPI：`GET /health`、`POST /sessions`、`POST /sessions/{id}/messages`，回复带 `steps`）和命令行（`chat`、`serve`、`stats`、`version`）；`steps.py` 把 trace 翻成“这一步做了什么” |
 | `copilot/nps_copilot/data/regional_names.json` | 各地中文叫法（三藩市、卡加利、愛民頓、洛磯山、班芙、宰恩、傑克森……），`copilot/scripts/regional_names.py` 从维基数据和中文维基各地区的标题、重定向生成；人工补的（`MANUAL`）和排除的（`EXCLUDE`：太泛的巨杉、冰河，和网站用词冲突的红杉）写在脚本里，附原因。只用来认名字，回答用户时用网站自己的中文名 |
 | `copilot/tests/` | pytest：Intake 每个修好的问题各有测试、各地写法、Critic、Writer 的忠实度检查、提示词切换、监控统计、接真行程引擎的端到端 |

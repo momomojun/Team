@@ -430,3 +430,13 @@ def test_lodging_change_ignores_the_drive_home():
     before = {"days": [{"day": 3, "lodging": {"id": "custom-destination-place", "kind": "endpoint", "nameZh": "盐湖城国际机场（SLC）", "nameEn": "盐湖城国际机场（SLC）"}}]}
     after = {"days": [{"day": 3, "lodging": {"id": "cany-stay-yurts", "kind": "option", "nameZh": "蒙古包", "nameEn": "Yurts"}}]}
     assert writer.lodging_changes(before, after, zh=False) == []
+
+
+def test_weekday_abbreviations_need_a_prefix():
+    """“Going-to-the-Sun Road”的 Sun 不是星期天（12-03 网页里试英文例句，排成了 12 月 6 日、还拿那天去答通车）；缩写要有 next / this / on"""
+    reference = dt.date(2026, 12, 3)
+    assert relative_date("When does Going-to-the-Sun Road usually open all the way?", reference) is None
+    assert relative_date("a sun road trip", reference) is None
+    assert relative_date("next Sat", reference)[0] == dt.date(2026, 12, 12)
+    assert relative_date("leave Friday", reference)[0] == dt.date(2026, 12, 4)
+    assert relative_date("this weekend", reference)[0] == dt.date(2026, 12, 5)

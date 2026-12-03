@@ -214,13 +214,20 @@ WEEKDAY_ZH = {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日":
 WEEKDAY_EN = {name.lower(): i for i, name in enumerate(calendar.day_name)}
 WEEKDAY_EN.update({name.lower(): i for i, name in enumerate(calendar.day_abbr)})
 _EN_DAYS = "|".join(sorted(WEEKDAY_EN, key=len, reverse=True))
+_EN_FULL_DAYS = "|".join(name.lower() for name in calendar.day_name)
+_EN_ABBR_DAYS = "|".join(name.lower() for name in calendar.day_abbr)
 RELATIVE_DAY = [  # 先长后短：“大后天”在“后天”前面
     (re.compile(r"大后天"), 3), (re.compile(r"后天|day after tomorrow", re.I), 2),
     # tomorrow 常打错（11-23 仓库主人打成 tomoroow，又问了一遍日期）：tomorow、tommorow、tomoroow、tmr、tmrw 都认
     (re.compile(r"明天|明日|\bt[o0]?m{1,2}[o0]?r{1,2}[o0]{1,2}w\b|\btmrw?\b", re.I), 1), (re.compile(r"今天|今日|today", re.I), 0),
 ]
 WEEK_ZH = re.compile(r"(下下|下个?|这个?|本)?\s*(?:周|星期|礼拜)\s*([一二三四五六日天末])|(下下|下个?|这个?|本)?\s*(周末)")
-WEEK_EN = re.compile(r"\b(next|this|on)?\s*(" + _EN_DAYS + r"|weekend)\b", re.I)
+# 缩写（Sun、Sat、Wed……）要前面有 next / this / on 才算：“Going-to-the-Sun Road”的 Sun 不是星期天（12-03 网页里试例句，排成了 12 月 6 日）；
+# 用连字符连着的也不算
+WEEK_EN = re.compile(
+    r"(?<![-\w])(?:(next|this|on)\s+)?(" + _EN_FULL_DAYS + r"|weekend)\b(?!-)|(?<![-\w])(next|this|on)\s+(" + _EN_ABBR_DAYS + r")\b(?!-)",
+    re.I,
+)
 # 只说“下周”“下个星期”“next week”、没说星期几：按那个星期的周一出发（10-21 仓库主人试用时说“下周”，被当成没说日期又问了一遍）
 NEXT_WEEK = re.compile(r"(下下|下个?)\s*(?:周|星期|礼拜)(?!\s*[一二三四五六日天末])|\b(week after next|next week)\b", re.I)
 MONTH_DAY_REL = re.compile(r"(下下个?|下个?|这个?|本)\s*月\s*(\d{1,2}|" + ZH_NUMBER + r")\s*[号日]")
@@ -242,9 +249,9 @@ def relative_date(text: str, reference: dt.date) -> tuple[dt.date, str] | None:
         return _weekday(reference, weekday, prefix), match.group(0).strip()
     match = WEEK_EN.search(text)
     if match and not re.search(MONTH_EN, text, re.I):
-        word = match.group(2).lower()
+        word = (match.group(2) or match.group(4)).lower()
         weekday = 5 if word == "weekend" else WEEKDAY_EN[word]
-        prefix = {"next": "下", "this": "这"}.get((match.group(1) or "").lower(), "")
+        prefix = {"next": "下", "this": "这"}.get((match.group(1) or match.group(3) or "").lower(), "")
         return _weekday(reference, weekday, prefix), match.group(0).strip()
     match = NEXT_WEEK.search(text)
     if match:
