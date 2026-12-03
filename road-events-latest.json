@@ -1,12 +1,12 @@
 {
- "fetched": "2026-11-30",
+ "fetched": "2026-12-03",
  "parks": {
-  "yose": "2026-11-30",
-  "seki": "2026-11-30",
-  "crla": "2026-11-30",
-  "lavo": "2026-11-30",
-  "mora": "2026-11-30",
-  "grsm": "2026-11-30"
+  "yose": "2026-12-03",
+  "seki": "2026-12-03",
+  "crla": "2026-12-03",
+  "lavo": "2026-12-03",
+  "mora": "2026-12-03",
+  "grsm": "2026-12-03"
  },
  "closures": [
   {
@@ -66,32 +66,6 @@
    ]
   },
   {
-   "alert": "road:mora#Sunrise Road#2026-10-19#2026-11-30",
-   "park": "mora",
-   "attractions": [
-    "mora-sunrise-visitor-center",
-    "mora-sunrise-point",
-    "mora-sourdough-ridge",
-    "mora-fremont-lookout",
-    "mora-burroughs-mountain"
-   ],
-   "strict": [
-    "mora-sunrise-visitor-center",
-    "mora-sunrise-point",
-    "mora-sourdough-ridge",
-    "mora-fremont-lookout",
-    "mora-burroughs-mountain"
-   ],
-   "from": "2026-10-19",
-   "reopen": null,
-   "title": "Sunrise Road: closed (NPS road events)",
-   "url": "https://www.nps.gov/mora/planyourvisit/conditions.htm",
-   "evidence": "Sunrise Road is CLOSED to vehicles until further notice.",
-   "found_by": [
-    "road-events"
-   ]
-  },
-  {
    "alert": "road:mora#Paradise Valley Road|Ricksecker Point Road|Stevens Canyon Road|White River Road|Sunrise Road#2026-11-18#2027-04-30",
    "park": "mora",
    "attractions": [
@@ -144,21 +118,17 @@
    ]
   },
   {
-   "alert": "road:seki#Crescent Meadow Road|Moro Rock Loop|Panoramic Point Rd#2026-11-18#2027-05-26",
+   "alert": "road:seki#Panoramic Point Rd#2026-11-18#2027-05-26",
    "park": "seki",
    "attractions": [
-    "seki-crescent-meadow",
-    "seki-moro-rock",
     "seki-panoramic-point"
    ],
    "strict": [
-    "seki-crescent-meadow",
-    "seki-moro-rock",
     "seki-panoramic-point"
    ],
    "from": "2026-11-18",
    "reopen": null,
-   "title": "Crescent Meadow Road, Moro Rock Loop, Panoramic Point Rd: closed (NPS road events)",
+   "title": "Panoramic Point Rd: closed (NPS road events)",
    "url": "https://www.nps.gov/seki/planyourvisit/conditions.htm",
    "evidence": "Re-opening dates are dependent on conditions.",
    "found_by": [
@@ -279,13 +249,15 @@
    "segments": 1
   },
   {
-   "key": "grsm#Kuwohi Road|Heintooga Ridge Road|Rich Mountain|Parsons Branch#2026-10-31#2027-05-01",
+   "key": "grsm#Kuwohi Road|Roaring Fork Motor Nature Trail|Little Greenbrier Schoolhouse Road|Heintooga Ridge Road|Parson Branch Road|and Rich Mountain Road#2026-10-31#2027-05-01",
    "park": "grsm",
    "roadNames": [
     "Kuwohi Road",
+    "Roaring Fork Motor Nature Trail",
+    "Little Greenbrier Schoolhouse Road",
     "Heintooga Ridge Road",
-    "Rich Mountain",
-    "Parsons Branch"
+    "Parson Branch Road",
+    "and Rich Mountain Road"
    ],
    "from": "2026-10-31",
    "until": "2027-05-01",
@@ -297,28 +269,30 @@
    "attractions": [],
    "unmapped": [
     "Kuwohi Road",
+    "Roaring Fork Motor Nature Trail",
+    "Little Greenbrier Schoolhouse Road",
     "Heintooga Ridge Road",
-    "Rich Mountain",
-    "Parsons Branch"
+    "Parson Branch Road",
+    "and Rich Mountain Road"
    ],
-   "segments": 8
+   "segments": 14
   },
   {
-   "key": "grsm#Gatlinburg Bypass#2026-11-30#2026-12-02",
+   "key": "grsm#Fighting Creek Gap Road#2026-12-02#2026-12-04",
    "park": "grsm",
    "roadNames": [
-    "Gatlinburg Bypass"
+    "Fighting Creek Gap Road"
    ],
-   "from": "2026-11-30",
-   "until": "2026-12-02",
+   "from": "2026-12-02",
+   "until": "2026-12-04",
    "untilVerified": false,
    "impact": "some-lanes-closed",
    "type": "work-zone",
-   "description": "The park is conducting single lane closures on the Gatlinburg Bypass from 8 a.m. to 5 p.m. Nov. 30 to Dec. 2 for hazard tree removal. Please follow all posted signage and drive with caution in work zones.",
+   "description": "The park is conducting single lane closures on Fighting Creek Gap Road from 8 a.m. to 5 p.m. Dec. 2-4 for hazard tree removal. Please follow all posted signage and drive with caution in work zones.",
    "roads": [],
    "attractions": [],
    "unmapped": [
-    "Gatlinburg Bypass"
+    "Fighting Creek Gap Road"
    ],
    "segments": 2
   },
@@ -345,31 +319,6 @@
    ],
    "unmapped": [],
    "segments": 24
-  },
-  {
-   "key": "mora#Sunrise Road#2026-10-19#2026-11-30",
-   "park": "mora",
-   "roadNames": [
-    "Sunrise Road"
-   ],
-   "from": "2026-10-19",
-   "until": "2026-11-30",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "Sunrise Road is CLOSED to vehicles until further notice.",
-   "roads": [
-    "mora-sunrise-road"
-   ],
-   "attractions": [
-    "mora-sunrise-visitor-center",
-    "mora-sunrise-point",
-    "mora-sourdough-ridge",
-    "mora-fremont-lookout",
-    "mora-burroughs-mountain"
-   ],
-   "unmapped": [],
-   "segments": 22
   },
   {
    "key": "mora#Carbon River Entrance|Mowich Lake Road#2026-11-01#2027-10-31",
@@ -428,25 +377,6 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-11-30#2026-12-01",
-   "park": "mora",
-   "roadNames": [
-    "Paradise Road"
-   ],
-   "from": "2026-11-30",
-   "until": "2026-12-01",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The gate at Longmire to Paradise is closed to support public safety.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Paradise Road"
-   ],
-   "segments": 4
-  },
-  {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
    "park": "seki",
    "roadNames": [
@@ -490,11 +420,9 @@
    "segments": 2
   },
   {
-   "key": "seki#Crescent Meadow Road|Moro Rock Loop|Panoramic Point Rd#2026-11-18#2027-05-26",
+   "key": "seki#Panoramic Point Rd#2026-11-18#2027-05-26",
    "park": "seki",
    "roadNames": [
-    "Crescent Meadow Road",
-    "Moro Rock Loop",
     "Panoramic Point Rd"
    ],
    "from": "2026-11-18",
@@ -505,12 +433,10 @@
    "description": "Re-opening dates are dependent on conditions.",
    "roads": [],
    "attractions": [
-    "seki-crescent-meadow",
-    "seki-moro-rock",
     "seki-panoramic-point"
    ],
    "unmapped": [],
-   "segments": 14
+   "segments": 4
   },
   {
    "key": "yose#Tioga Road|Glacier Point Road#2026-11-12#2027-12-31",
@@ -568,9 +494,11 @@
    "park": "grsm",
    "roads": [
     "Kuwohi Road",
+    "Roaring Fork Motor Nature Trail",
+    "Little Greenbrier Schoolhouse Road",
     "Heintooga Ridge Road",
-    "Rich Mountain",
-    "Parsons Branch"
+    "Parson Branch Road",
+    "and Rich Mountain Road"
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
@@ -578,10 +506,10 @@
   {
    "park": "grsm",
    "roads": [
-    "Gatlinburg Bypass"
+    "Fighting Creek Gap Road"
    ],
-   "from": "2026-11-30",
-   "description": "The park is conducting single lane closures on the Gatlinburg Bypass from 8 a.m. to 5 p.m. Nov. 30 to Dec. 2 for hazard tree removal. Please follow all posted signage and drive with caution in work zones."
+   "from": "2026-12-02",
+   "description": "The park is conducting single lane closures on Fighting Creek Gap Road from 8 a.m. to 5 p.m. Dec. 2-4 for hazard tree removal. Please follow all posted signage and drive with caution in work zones."
   },
   {
    "park": "mora",
@@ -601,14 +529,6 @@
    ],
    "from": "2026-11-18",
    "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads."
-  },
-  {
-   "park": "mora",
-   "roads": [
-    "Paradise Road"
-   ],
-   "from": "2026-11-30",
-   "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
    "park": "seki",
