@@ -2,6 +2,7 @@
   python -m nps_copilot chat [--reference 2026-10-16] [--writer-model]   对话（默认本机 Ollama）
   python -m nps_copilot serve [--host 127.0.0.1] [--port 8765]           HTTP 服务（要 pip install -e copilot[api]）
   python -m nps_copilot stats [--days 7]                                 看运行日志：按版本统计成功率、耗时、编造、退回模板
+  python -m nps_copilot feedback [--days 7] [--promote draft.json --out eval/cases/feedback-v1.jsonl]   看用户反馈与导出评测草稿
   python -m nps_copilot version                                          版本、提示词版本和 hash、数据版本、模型
   python -m nps_copilot check-data                                       校验数据快照（字段、类型、前后对不对得上）
   python -m nps_copilot alerts [--snapshot copilot/data/alerts/latest.json]   读公告快照、提取临时关闭（快照用 npm run alerts:fetch 抓）
@@ -34,6 +35,10 @@ def main() -> None:
     serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8765)))
     stats = sub.add_parser("stats")
     stats.add_argument("--days", type=int, default=7)
+    fb = sub.add_parser("feedback", help="查看用户反馈汇总，或把补好期望的评测草稿追加进评测集")
+    fb.add_argument("--days", type=int, default=7)
+    fb.add_argument("--promote", help="已补好期望的 JSON / JSONL 草稿文件路径")
+    fb.add_argument("--out", default=str(DATA.parent / "eval" / "cases" / "feedback-v1.jsonl"), help="追加写入的评测集路径")
     billing = sub.add_parser("billing", help="计费总账：每个模型调用了多少次、多少 token、花了多少钱、按付费标价折算多少")
     billing.add_argument("--days", type=int, default=7)
     billing.add_argument("--json", action="store_true", help="输出汇总的 JSON（每晚读公告以后发布给后台用）")
@@ -119,6 +124,23 @@ def main() -> None:
         from .monitor import report
 
         print(report(args.days))
+        return
+    if args.command == "feedback":
+        from pathlib import Path
+
+        from . import feedback, monitor
+
+        if args.promote:
+            raw = Path(args.promote).read_text(encoding="utf-8").strip()
+            items = json.loads(raw) if raw.startswith("[") else [json.loads(line) for line in raw.splitlines() if line.strip()]
+            if isinstance(items, dict):
+                items = [items]
+            added = feedback.promote(items, Path(args.out))
+            print(f"已写入 {added} 条评测样例到 {args.out}")
+            return
+        rows = monitor.load(args.days)
+        summary = feedback.summary(rows, feedback.load(args.days))
+        print(json.dumps(summary, ensure_ascii=False, indent=1))
         return
     if args.command == "billing":
         from . import ledger
