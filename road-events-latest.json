@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-03",
+ "fetched": "2026-12-04",
  "parks": {
-  "yose": "2026-12-03",
-  "seki": "2026-12-03",
-  "crla": "2026-12-03",
-  "lavo": "2026-12-03",
-  "mora": "2026-12-03",
-  "grsm": "2026-12-03"
+  "yose": "2026-12-04",
+  "seki": "2026-12-04",
+  "crla": "2026-12-04",
+  "lavo": "2026-12-04",
+  "mora": "2026-12-04",
+  "grsm": "2026-12-04"
  },
  "closures": [
   {
@@ -211,6 +211,25 @@
    "segments": 10
   },
   {
+   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-03#2026-12-04",
+   "park": "crla",
+   "roadNames": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-03",
+   "until": "2026-12-04",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "segments": 2
+  },
+  {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
    "park": "grsm",
    "roadNames": [
@@ -377,6 +396,25 @@
    "segments": 58
   },
   {
+   "key": "mora#Paradise Road#2026-12-03#2026-12-04",
+   "park": "mora",
+   "roadNames": [
+    "Paradise Road"
+   ],
+   "from": "2026-12-03",
+   "until": "2026-12-04",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "The gate at Longmire to Paradise is closed to support public safety.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Paradise Road"
+   ],
+   "segments": 4
+  },
+  {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
    "park": "seki",
    "roadNames": [
@@ -475,6 +513,14 @@
  ],
  "unmapped": [
   {
+   "park": "crla",
+   "roads": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-03",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
+  },
+  {
    "park": "grsm",
    "roads": [
     "Straight Fork and Balsam Mtn Road Closed"
@@ -529,6 +575,14 @@
    ],
    "from": "2026-11-18",
    "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads."
+  },
+  {
+   "park": "mora",
+   "roads": [
+    "Paradise Road"
+   ],
+   "from": "2026-12-03",
+   "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
    "park": "seki",
