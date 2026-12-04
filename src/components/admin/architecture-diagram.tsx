@@ -1,5 +1,6 @@
 /**
- * 后台的“模型调用架构图”：一句话从网站进来，经过 Copilot 的哪几步，哪几步调模型、按什么顺序换模型，
+ * 后台的“模型调用架构图”：一句话从网站进来，经过 Copilot 的哪几步（多 agent 的规划、判分、审查最多 3 轮，search agent 和查询工具），
+ * 每一步最多几轮、等多久、限流，哪几步调模型、按什么顺序换模型，
  * 每晚读 NPS 公告的那一路，排行程本身不用模型。和 docs/COPILOT.md 的设计一致；模型顺序优先用 /health 报的实际顺序（chain）。
  * 纯 SVG，中英文两套字（后台英文版给老师看）
  */
@@ -21,26 +22,37 @@ const MODEL_NAMES: Record<string, { name: string; via: string; paid?: boolean }>
 const CHAT_DEFAULT = ["gemini-3.5-flash-lite", "nvidia/nemotron-3.5-super-vl:free", "qwen/qwen3.8-27b", "deepseek-flash", "qwen3.5:35b-a3b-q4_K_M"];
 const ALERTS_DEFAULT = ["gemini-3.5-flash-lite", "nvidia/nemotron-3.5-super-vl:free", "qwen/qwen3.8-27b", "deepseek-flash", "qwen3.5:35b-a3b-q4_K_M"];
 
+// 12-03 改版（仓库主人：架构图里看不出多 agent，也没写几轮、几秒）：服务里画出规划 agent → 行程引擎 → 逐条判分 → 审查 agent
+// （最多 3 轮）和 search agent ⇄ 查询工具，每个框、箭头上写上限：几轮、几次、等多久、限流。数字和代码对得上：
+// team.py MAX_ROUNDS、agent.py MAX_STEPS / MAX_CALLS / BUDGET_S、providers.py CHAT_TIMEOUT、dispatcher.py HISTORY_TURNS、
+// chat/route.ts TIMEOUT_MS、upstream.ts HEALTH_TIMEOUT_MS、copilot-chat.tsx check(4)、plan_client.py / team.py 的 120 秒、
+// deploy/modal/app.py（max_containers、scaledown_window、timeout）、guard.py 的限流
 const TEXT = {
   zh: {
     title: "模型调用架构",
-    note: "一句话从网站进来到回复出去经过哪几步；砂岩红框是调模型的步骤，黑框是确定的代码，绿框是排行程引擎（不用模型）",
-    user: ["用户", "行程页的对话框"],
-    relay: ["Next.js 中转", "/api/copilot/chat · 边做边报"],
-    service: "Copilot 服务 · Python · FastAPI · LangGraph（一轮对话 = understand → dispatch / legacy → finish）",
-    dispatch: ["调度员", "这句话要做哪几件事"],
-    intake: ["摘条件", "公园、日期、天数、出发地"],
-    intakeCode: "代码核对、追问",
-    plan: ["plan_trip 行程引擎", "TypeScript · 同输入同结果"],
-    critic: ["Critic 检查", "太满、赶不上就放松一次"],
-    writer: ["Writer 写说明", "模型出错就用模板"],
-    tools: ["查资料 · 查询工具", "按意思找资料；开没开、车程……"],
-    qa: ["回答问题", "自己查（见“search agent”）或找一次就答"],
-    finish: ["收尾", "JSONL 日志 · 检查点（SQLite）"],
+    note: "一句话从网站进来到回复出去经过哪几步、每一步最多几轮、等多久；砂岩红框是调模型的步骤，黑框是确定的代码，绿框是排行程引擎（不用模型）",
+    user: ["用户", "行程页的对话框", "查 Copilot 开没开：30 秒 × 最多 4 次"],
+    relay: ["Next.js 中转", "/api/copilot/chat · 边做边报", "等 Copilot 最多 120 秒"],
+    service: "Copilot 服务 · Modal（只开 1 台 · 闲置 5 分钟关机 · 一次请求最多 180 秒）· Python · FastAPI · LangGraph",
+    limits: "限流：每个来源每分钟 20 句、每天 300 句；所有人加起来每天 2000 句，超了返回 429",
+    dispatch: ["调度员", "这句话要做哪几件事", "看最近 4 轮对话"],
+    intake: ["摘条件", "公园、日期、天数、出发地", "代码核对，缺了就追问"],
+    planner: ["规划 agent", "摘出软要求（24 种）", "代码核对原话和参数"],
+    plan: ["行程引擎 plan_trip", "TypeScript · 同输入同结果", "一次最多 120 秒"],
+    grade: ["逐条判分", "和评测同一个脚本", "一次最多 120 秒"],
+    reviewer: ["审查 agent", "换节奏 · 加减景点 · 合并住处", "或者放弃这一条"],
+    loop: "有没做到的：审查 agent 改了再排，最多 3 轮",
+    done: "都做到了，或 3 轮用完",
+    writer: ["写说明", "取舍说明（代码写）", "Writer 出错就用模板"],
+    finish: ["收尾", "JSONL 日志", "检查点（SQLite）"],
+    agent: ["search agent", "看了结果再决定：再查还是回答", "最多 4 次模型 · 一步查 3 个 · 共 20 秒"],
+    tools: ["查询工具 · 网站资料", "开没开 · 车程 · 找景点……", "一次查询最多 60 秒"],
+    lookup: "要查",
+    results: "结果",
     stream: "每一步报给网站：进度条",
     llm: "模型",
-    chatTitle: "聊天的四步按这个顺序调模型",
-    chatNote: "前一个出错、20 秒没回、没配 key 就换下一个；都不行用本机模型。",
+    chatTitle: "调模型的几步都按这个顺序换模型",
+    chatNote: "每次调模型最多等 20 秒：出错、没回、没配 key 就换下一个；都不行用本机模型。",
     chatNote2: "前三家是免费档，免费的都用完才轮到付费的 DeepSeek。",
     live: "现在服务实际用的",
     liveDiffers: "（和默认的不一样：比如只开了本机模型，或者某一家没配 key）",
@@ -49,27 +61,34 @@ const TEXT = {
     alertsTitle: "每晚读 NPS 公告（GitHub Actions）",
     alertsFlow: ["NPS API 公告", "读公告：关了哪个景点", "关闭清单", "两周内出发的行程不排"],
     alertsNote: "推理开 high；只读新出现、改过的几条",
-    observe: "日志 → /stats → 本后台；CI 回放 10 组录好的回答（本机模型、Gemini），分数低于基线不让合并；评测成绩记到 MLflow",
+    alertsUse: "关闭清单交给上面的行程引擎（绿框）",
+    observe: "日志 → /stats → 本后台；CI 回放 11 组录好的回答（本机模型、Gemini），分数低于基线不让合并；评测成绩记到 MLflow",
   },
   en: {
     title: "Model call architecture",
-    note: "The path a message takes from the website to the reply. Sandstone boxes call a model, black boxes are deterministic code, and the green box is the trip planner, which uses no model",
-    user: ["User", "Chat on the trip page"],
-    relay: ["Next.js relay", "/api/copilot/chat · streams progress"],
-    service: "Copilot service · Python · FastAPI · LangGraph (one turn = understand → dispatch / legacy → finish)",
-    dispatch: ["Dispatcher", "What does this message ask?"],
-    intake: ["Intake", "Parks, dates, days, origin"],
-    intakeCode: "Code checks, follow-ups",
-    plan: ["plan_trip engine", "TypeScript · deterministic"],
-    critic: ["Critic", "Too packed? Relax once"],
-    writer: ["Writer", "Template if the model fails"],
-    tools: ["Notes · lookup tools", "Semantic search; open? drive?"],
-    qa: ["Q&A", "Search agent (see its tab) or retrieve-once"],
-    finish: ["Finish", "JSONL log · checkpoint (SQLite)"],
+    note: "The path a message takes from the website to the reply, with how many rounds and how long each step may take. Sandstone boxes call a model, black boxes are deterministic code, and the green box is the trip planner, which uses no model",
+    user: ["User", "Chat on the trip page", "Health check: 30 s × up to 4"],
+    relay: ["Next.js relay", "/api/copilot/chat · streams progress", "Waits up to 120 s for the Copilot"],
+    service: "Copilot service · Modal (1 machine · sleeps after 5 idle min · 180 s per request) · Python · FastAPI · LangGraph",
+    limits: "Rate limits: 20 messages a minute and 300 a day per source; 2,000 a day overall, then 429",
+    dispatch: ["Dispatcher", "What does it ask?", "Sees the last 4 turns"],
+    intake: ["Intake", "Parks, dates, days,", "origin · code checks"],
+    planner: ["Planning agent", "Pulls out soft requests", "24 kinds, code-checked"],
+    plan: ["plan_trip engine", "TypeScript · no model", "Up to 120 s a run"],
+    grade: ["Grade each request", "Same script as evals", "Up to 120 s a run"],
+    reviewer: ["Review agent", "Ease pace · add/drop stops", "Merge stays · or give up"],
+    loop: "Unmet? The review agent adjusts and re-plans, up to 3 rounds",
+    done: "All met, or 3 rounds used",
+    writer: ["Write-up", "Trade-offs, in code", "Template if Writer fails"],
+    finish: ["Finish", "JSONL log", "Checkpoint (SQLite)"],
+    agent: ["Search agent", "Looks, then looks again or answers", "≤ 4 model calls · 3 lookups a step · 20 s"],
+    tools: ["Lookups · site notes", "Open? Drive time? Sights…", "Up to 60 s a lookup"],
+    lookup: "look up",
+    results: "results",
     stream: "Each step is streamed to the site's progress bar",
     llm: "LLM",
-    chatTitle: "The four chat steps call models in this order",
-    chatNote: "On an error, a 20 s timeout or a missing key, the next one is tried; the local model is last.",
+    chatTitle: "Every model step tries models in this order",
+    chatNote: "Each call waits up to 20 s: on an error, no reply or a missing key, the next one is tried; the local model is last.",
     chatNote2: "The first three are free tiers; paid DeepSeek is used only after they all fail.",
     live: "The running service is using",
     liveDiffers: " (differs from the default, e.g. only the local model is on or a provider has no key)",
@@ -78,7 +97,8 @@ const TEXT = {
     alertsTitle: "Nightly NPS alerts (GitHub Actions)",
     alertsFlow: ["NPS API alerts", "Which sight is closed?", "Closure list", "Trips within 2 weeks skip it"],
     alertsNote: "High reasoning effort; only new or changed alerts are read",
-    observe: "Logs → /stats → this dashboard. CI replays 10 recorded eval sets (local model, Gemini) and blocks merges below baseline; eval scores go to MLflow",
+    alertsUse: "The closure list feeds the trip planner above (green box)",
+    observe: "Logs → /stats → this dashboard. CI replays 11 recorded eval sets (local model, Gemini) and blocks merges below baseline; eval scores go to MLflow",
   },
 } as const;
 
@@ -197,82 +217,104 @@ export function ArchitectureDiagram({ lang, chain }: { lang: AdminLang; chain?: 
   return (
     <figure className="mt-6">
       <div className="no-scrollbar overflow-x-auto">
-        <svg viewBox="0 0 1200 760" className="block h-auto w-full min-w-[920px]" role="img" aria-label={t.title}>
+        <svg viewBox="0 0 1200 880" className="block h-auto w-full min-w-[920px]" role="img" aria-label={t.title}>
           <Markers />
 
           {/* 网站这一头 */}
-          <Box x={20} y={20} w={230} lines={t.user} kind="plain" />
-          <Box x={320} y={20} w={330} lines={t.relay} kind="code" />
-          <Arrow d="M250 52 H316" />
-          <Arrow d="M485 84 V136" />
-          <text x={500} y={116} fontSize={11} fill={MUTE}>
+          <Box x={20} y={20} w={260} h={82} lines={t.user} kind="plain" />
+          <Box x={320} y={20} w={420} h={82} lines={t.relay} kind="code" />
+          <Arrow d="M280 56 H316" />
+          <Arrow d="M530 102 V146" />
+          <text x={545} y={130} fontSize={11} fill={MUTE}>
             {t.stream}
           </text>
 
           {/* Copilot 服务 */}
-          <rect x={20} y={140} width={1160} height={310} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="2 3" />
-          <text x={36} y={164} fontSize={12} fill={MUTE} style={{ fontFamily: "var(--font-jost)" }}>
+          <rect x={20} y={150} width={1160} height={430} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="2 3" />
+          <text x={36} y={172} fontSize={12} fill={MUTE} style={{ fontFamily: "var(--font-jost)" }}>
             {t.service}
           </text>
-
-          <Box x={44} y={268} w={190} lines={t.dispatch} kind="llm" tag={t.llm} />
-          {/* 改条件、排行程那一路 */}
-          <Box x={290} y={192} w={210} lines={t.intake} kind="llm" tag={t.llm} />
-          <text x={304} y={274} fontSize={11} fill={MUTE}>
-            + {t.intakeCode}
+          <text x={36} y={190} fontSize={11.5} fill={CLAY}>
+            {t.limits}
           </text>
-          <Box x={540} y={192} w={220} lines={t.plan} kind="engine" />
-          <Box x={800} y={192} w={170} lines={t.critic} kind="code" />
-          <Box x={1000} y={192} w={160} lines={t.writer} kind="llm" tag={t.llm} />
-          {/* 问问题那一路 */}
-          <Box x={290} y={350} w={210} lines={t.tools} kind="code" />
-          <Box x={540} y={350} w={300} lines={t.qa} kind="llm" tag={t.llm} />
-          <Box x={880} y={350} w={280} lines={t.finish} kind="code" />
 
-          <Arrow d="M234 290 C262 290 262 224 286 224" />
-          <Arrow d="M234 310 C262 310 262 382 286 382" />
-          <Arrow d="M500 224 H536" />
-          <Arrow d="M760 224 H796" />
-          <Arrow d="M970 224 H996" />
-          <Arrow d="M500 382 H536" />
-          <Arrow d="M840 382 H876" />
-          <Arrow d="M1080 256 V346" />
+          <Box x={40} y={300} w={150} h={82} lines={t.dispatch} kind="llm" tag={t.llm} />
+
+          {/* 排行程那一路：摘条件 → 规划 agent → 引擎 → 判分 → 审查 agent，没做到的再排（最多 3 轮） */}
+          <Box x={215} y={208} w={180} h={82} lines={t.intake} kind="llm" tag={t.llm} />
+          <Box x={410} y={208} w={180} h={82} lines={t.planner} kind="llm" tag={t.llm} />
+          <Box x={605} y={208} w={170} h={82} lines={t.plan} kind="engine" />
+          <Box x={790} y={208} w={170} h={82} lines={t.grade} kind="code" />
+          <Box x={975} y={208} w={185} h={82} lines={t.reviewer} kind="llm" tag={t.llm} />
+          <Arrow d="M395 249 H406" />
+          <Arrow d="M590 249 H601" />
+          <Arrow d="M775 249 H786" />
+          <Arrow d="M960 249 H971" />
+          {/* 审查 agent 改了以后回到引擎再排 */}
+          <Arrow d="M1067 290 V320 H690 V294" color={CLAY} />
+          <text x={1055} y={312} fontSize={10.5} fill={CLAY} textAnchor="end">
+            {t.loop}
+          </text>
+          {/* 都做到了（或轮数用完）就写说明 */}
+          <Arrow d="M820 320 V346" />
+          <text x={812} y={340} fontSize={11} fill={MUTE} textAnchor="end">
+            {t.done}
+          </text>
+          <Box x={790} y={350} w={170} h={82} lines={t.writer} kind="llm" tag={t.llm} />
+          <Box x={975} y={350} w={185} h={82} lines={t.finish} kind="code" />
+          <Arrow d="M960 391 H971" />
+
+          {/* 问问题那一路：search agent ⇄ 查询工具 */}
+          <Box x={230} y={460} w={310} h={82} lines={t.agent} kind="llm" tag={t.llm} />
+          <Box x={600} y={460} w={180} h={82} lines={t.tools} kind="code" />
+          <Arrow d="M540 484 H596" />
+          <text x={548} y={478} fontSize={10.5} fill={MUTE}>
+            {t.lookup}
+          </text>
+          <Arrow d="M600 516 H544" />
+          <text x={548} y={530} fontSize={10.5} fill={MUTE}>
+            {t.results}
+          </text>
+          <Arrow d="M385 542 V562 H1067 V436" />
+
+          {/* 调度员分给两路 */}
+          <Arrow d="M190 318 C204 318 200 249 211 249" />
+          <Arrow d="M190 364 C214 364 206 500 226 500" />
           {/* 回复回到网站 */}
-          <Arrow d="M1160 350 V100 C1160 52 1100 52 1060 52 H654" dashed />
+          <Arrow d="M1160 391 H1172 V100 C1172 56 1110 56 1070 56 H744" dashed />
 
-          {/* 模型顺序 */}
-          <rect x={20} y={480} width={640} height={210} fill="none" stroke={CLAY} strokeWidth={1} />
-          <text x={36} y={508} fontSize={16} fill={INK} style={{ fontFamily: "var(--font-serif)" }}>
+          {/* 模型顺序：调模型的几步都走这一排 */}
+          <rect x={20} y={610} width={640} height={210} fill="none" stroke={CLAY} strokeWidth={1} />
+          <text x={36} y={638} fontSize={16} fill={INK} style={{ fontFamily: "var(--font-serif)" }}>
             {t.chatTitle}
           </text>
-          <text x={36} y={530} fontSize={11} fill={MUTE}>
+          <text x={36} y={660} fontSize={11} fill={MUTE}>
             {t.defaults}
           </text>
-          <Chain x={36} y={548} models={CHAT_DEFAULT} width={608} lang={lang} />
-          <text x={36} y={630} fontSize={11.5} fill={MUTE}>
+          <Chain x={36} y={678} models={CHAT_DEFAULT} width={608} lang={lang} />
+          <text x={36} y={760} fontSize={11.5} fill={MUTE}>
             {t.chatNote}
           </text>
-          <text x={36} y={647} fontSize={11.5} fill={MUTE}>
+          <text x={36} y={777} fontSize={11.5} fill={MUTE}>
             {t.chatNote2}
           </text>
           {live && (
-            <text x={36} y={666} fontSize={11.5} fill={differs ? CLAY : PINE}>
+            <text x={36} y={796} fontSize={11.5} fill={differs ? CLAY : PINE}>
               ● {t.live}
               {t.colon}
               {live.map((id) => MODEL_NAMES[id]?.name ?? id).join(" → ")}
             </text>
           )}
           {differs && (
-            <text x={36} y={682} fontSize={11} fill={MUTE}>
+            <text x={36} y={812} fontSize={11} fill={MUTE}>
               {t.liveDiffers.trim()}
             </text>
           )}
-          {/* 四个调模型的步骤都走这一排 */}
-          <Arrow d="M139 336 V476" dashed color={CLAY} />
+          <Arrow d="M115 382 V606" dashed color={CLAY} />
 
           {/* 每晚读公告 */}
-          <rect x={690} y={480} width={490} height={210} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="2 3" />
-          <text x={706} y={508} fontSize={16} fill={INK} style={{ fontFamily: "var(--font-serif)" }}>
+          <rect x={690} y={610} width={490} height={210} fill="none" stroke={INK} strokeWidth={1} strokeDasharray="2 3" />
+          <text x={706} y={638} fontSize={16} fill={INK} style={{ fontFamily: "var(--font-serif)" }}>
             {t.alertsTitle}
           </text>
           {t.alertsFlow.map((label, i) => {
@@ -280,26 +322,31 @@ export function ArchitectureDiagram({ lang, chain }: { lang: AdminLang; chain?: 
             const llm = i === 1;
             return (
               <g key={label}>
-                <rect x={x} y={526} width={104} height={54} fill={llm ? "#f7ece5" : "var(--color-paper)"} stroke={llm ? CLAY : INK} strokeWidth={1.2} />
+                <rect x={x} y={656} width={104} height={54} fill={llm ? "#f7ece5" : "var(--color-paper)"} stroke={llm ? CLAY : INK} strokeWidth={1.2} />
                 {wrap(label, lang === "zh" ? 7 : 14).map((line, j) => (
-                  <text key={j} x={x + 8} y={546 + j * 16} fontSize={11.5} fill={INK}>
+                  <text key={j} x={x + 8} y={676 + j * 16} fontSize={11.5} fill={INK}>
                     {line}
                   </text>
                 ))}
-                {i < 3 && <Arrow d={`M${x + 106} 553 H${x + 116}`} />}
+                {i < 3 && <Arrow d={`M${x + 106} 683 H${x + 116}`} />}
               </g>
             );
           })}
-          <text x={706} y={604} fontSize={11} fill={MUTE}>
-            {ALERTS_DEFAULT.map((id) => MODEL_NAMES[id]?.name ?? id).join(" → ")}
+          {/* 五个模型一行放不下：前三个一行、后两个一行 */}
+          <text x={706} y={734} fontSize={11} fill={MUTE}>
+            {ALERTS_DEFAULT.slice(0, 3).map((id) => MODEL_NAMES[id]?.name ?? id).join(" → ")} →
           </text>
-          <text x={706} y={622} fontSize={11} fill={MUTE}>
+          <text x={706} y={750} fontSize={11} fill={MUTE}>
+            {ALERTS_DEFAULT.slice(3).map((id) => MODEL_NAMES[id]?.name ?? id).join(" → ")}
+          </text>
+          <text x={706} y={770} fontSize={11} fill={MUTE}>
             {t.alertsNote}
           </text>
-          {/* 关闭清单交给行程引擎 */}
-          <Arrow d="M1000 526 V466 H520 V300 H650 V260" dashed color={PINE} />
+          <text x={706} y={788} fontSize={11} fill={PINE}>
+            {t.alertsUse}
+          </text>
 
-          <text x={20} y={724} fontSize={12} fill={MUTE}>
+          <text x={20} y={854} fontSize={12} fill={MUTE}>
             {t.observe}
           </text>
         </svg>
