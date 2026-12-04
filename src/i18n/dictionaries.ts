@@ -1645,10 +1645,36 @@ const zhHans = {
       unavailable: "Copilot 暂时用不了，可以先用下面的表单自己排。",
       manual: "不想打字？自己选公园和日期",
       name: "Copilot",
-      examples: [
-        "6 月带爸妈去优胜美地玩 4 天，从旧金山飞",
-        "明年 7 月去黄石和大提顿 6 天，有个 5 岁的孩子，盐湖城进出",
-        "11 月从拉斯维加斯出发，锡安和布莱斯峡谷 5 天，轻松一点",
+      // 12-03：例句分三组（仓库主人：多加几个能体现多 agent 的例子）。agents 是这一句实际会经过的角色（在本机和网页里用 Gemini 试过），
+      // 卡片下面照着写出来，模型做的是金点、确定的代码是白点
+      exampleGroups: [
+        {
+          title: "有要求也能照顾",
+          note: "规划 agent 从你的话里摘出要求，行程引擎照着排，审查 agent 一条条检查；做不到的会说清楚为什么",
+          items: [
+            { text: "明年 6 月从弗雷斯诺去优胜美地 5 天，节奏适中，中间留一天休息，每天开车别超过 2 小时", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+            { text: "9 月从盐湖城去大提顿 3 天，节奏适中，每天 9 点以后再出门，至少看一次日落，徒步别超过 3 小时", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+            { text: "10 月带 6 岁孩子和爸妈去锡安 3 天，拉斯维加斯进出，不要悬崖边没护栏的地方，每天最多 3 个景点", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+          ],
+        },
+        {
+          title: "一句话排行程",
+          note: "调度员读懂你的话，缺什么就追问，行程引擎按开放日期、车程排好每一天",
+          items: [
+            { text: "6 月带爸妈去优胜美地玩 4 天，从旧金山飞", agents: ["dispatcher", "planner", "engine"] },
+            { text: "明年 7 月去黄石和大提顿 6 天，有个 5 岁的孩子，盐湖城进出", agents: ["dispatcher", "planner", "engine"] },
+            { text: "11 月从拉斯维加斯出发，锡安和布莱斯峡谷 5 天，轻松一点", agents: ["dispatcher", "planner", "engine"] },
+          ],
+        },
+        {
+          title: "先问问题",
+          note: "search agent 查网站自己的资料来回答，写明出处；推荐的公园可以直接点",
+          items: [
+            { text: "冰川国家公园的向阳大道一般几月全线通车？带 5 岁孩子适合走哪条步道？", agents: ["dispatcher", "search_agent"] },
+            { text: "冬天想看雪景，又不想开山路，去哪个国家公园好？", agents: ["dispatcher", "search_agent"] },
+            { text: "锡安的天使降临要怎么抽签？抽不到还能走哪条？", agents: ["dispatcher", "search_agent"] },
+          ],
+        },
       ],
       placeholder: "想去哪、什么时候、玩几天、从哪出发……",
       followUp: "接着说：换个日子、轻松一点、加减景点、某晚住哪，或者问问题……",

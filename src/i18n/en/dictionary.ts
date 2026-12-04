@@ -1668,10 +1668,34 @@ export const en: Dictionary = {
       unavailable: "The Copilot isn't available right now. You can build the trip yourself with the form below.",
       manual: "Rather not type? Pick parks and dates yourself",
       name: "Copilot",
-      examples: [
-        "4 days in Yosemite with my parents in June, flying into San Francisco",
-        "Yellowstone and Grand Teton next July, 6 days, with a 5-year-old, in and out of Salt Lake City",
-        "Zion and Bryce Canyon from Las Vegas in November, 5 days, nothing too strenuous",
+      exampleGroups: [
+        {
+          title: "Requests it will honor",
+          note: "The planning agent pulls your requests out of what you said, the trip planner follows them, and the review agent checks each one, explaining any it couldn't meet",
+          items: [
+            { text: "Yosemite for 5 days next June from Fresno, balanced pace, a rest day in the middle, no more than 2 hours of driving a day", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+            { text: "Grand Teton for 3 days in September from Salt Lake City, balanced pace, no leaving before 9 a.m., at least one sunset, no hike over 3 hours", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+            { text: "Zion for 3 days in October with my 6-year-old and my parents, in and out of Las Vegas, no unfenced cliff edges, at most 3 stops a day", agents: ["dispatcher", "planner", "engine", "reviewer"] },
+          ],
+        },
+        {
+          title: "Plan it in one sentence",
+          note: "The dispatcher reads your message and asks for anything missing; the trip planner lays out every day by opening dates and drive times",
+          items: [
+            { text: "4 days in Yosemite with my parents in June, flying into San Francisco", agents: ["dispatcher", "planner", "engine"] },
+            { text: "Yellowstone and Grand Teton next July, 6 days, with a 5-year-old, in and out of Salt Lake City", agents: ["dispatcher", "planner", "engine"] },
+            { text: "Zion and Bryce Canyon from Las Vegas in November, 5 days, nothing too strenuous", agents: ["dispatcher", "planner", "engine"] },
+          ],
+        },
+        {
+          title: "Ask first",
+          note: "The search agent answers from the site's own data and cites it; parks it recommends become buttons",
+          items: [
+            { text: "In Glacier, when does Going-to-the-Sun Road usually open all the way? Which trail works for a 5-year-old?", agents: ["dispatcher", "search_agent"] },
+            { text: "Where can I see snow in a national park this winter without driving mountain roads?", agents: ["dispatcher", "search_agent"] },
+            { text: "How does the Angels Landing permit lottery work, and what can I hike if I don't get one?", agents: ["dispatcher", "search_agent"] },
+          ],
+        },
       ],
       placeholder: "Where, when, how many days, flying in from where…",
       followUp: "Keep going: change the dates, slow it down, add or drop a stop, pick a night's lodging, or ask a question…",
