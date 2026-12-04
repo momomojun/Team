@@ -27,6 +27,7 @@ import type { Party } from "@/lib/suitability";
 import { formatClock } from "@/lib/sun";
 import { utcOffset, zoneOf } from "@/lib/time-zone";
 import { datedSchedule, departuresOn, runsOn, tourScheduleOf, tourSeason } from "@/lib/tours";
+import type { TripEditKind } from "@/lib/copilot/feedback";
 import { moveItem, removeItem, setItemStatus } from "@/lib/trip-edit";
 import type { Trip } from "@/lib/trip-store";
 import { ActionMenu } from "./action-menu";
@@ -147,7 +148,8 @@ export function DayCard({
   onSelect: (id: string) => void;
   /** 鼠标停在某一站上（地图拉近过去）；离开时是 null */
   onHover?: (id: string | null) => void;
-  onEdit: (change: (trip: Trip) => Trip) => void;
+  /** kind：用户自己改了什么（反馈用：Copilot 排完以后马上自己改，说明排得不合心意） */
+  onEdit: (change: (trip: Trip) => Trip, kind?: TripEditKind) => void;
   /** 景点在 Google Maps 上的搜索链接 */
   mapsUrl: (stop: AttractionWithPhoto) => string;
   drag: DragHandlers;
@@ -758,24 +760,25 @@ export function DayCard({
                         {
                           label: t.actions.up,
                           disabled: index === 0,
-                          onSelect: () => onEdit((trip) => moveItem(trip, day, index, day, index - 1)),
+                          onSelect: () => onEdit((trip) => moveItem(trip, day, index, day, index - 1), "move"),
                         },
                         {
                           label: t.actions.down,
                           disabled: index === itemCount - 1,
-                          onSelect: () => onEdit((trip) => moveItem(trip, day, index, day, index + 2)),
+                          onSelect: () => onEdit((trip) => moveItem(trip, day, index, day, index + 2), "move"),
                         },
                         ...Array.from({ length: dayCount }, (_, target) => target)
                           .filter((target) => target !== day)
                           .map((target) => ({
                             label: fill(t.moveTo, { n: target + 1 }),
-                            onSelect: () => onEdit((trip) => moveItem(trip, day, index, target, trip.days[target].length)),
+                            onSelect: () => onEdit((trip) => moveItem(trip, day, index, target, trip.days[target].length), "move"),
                           })),
                         {
                           label: item.status === "skipped" ? t.status.undo : t.status.skipped,
                           onSelect: () =>
-                            onEdit((trip) =>
-                              setItemStatus(trip, day, index, item.status === "skipped" ? "planned" : "skipped"),
+                            onEdit(
+                              (trip) => setItemStatus(trip, day, index, item.status === "skipped" ? "planned" : "skipped"),
+                              item.status === "skipped" ? undefined : "skip",
                             ),
                         },
                         {
@@ -785,7 +788,7 @@ export function DayCard({
                         {
                           label: t.actions.remove,
                           danger: true,
-                          onSelect: () => onEdit((trip) => removeItem(trip, day, index)),
+                          onSelect: () => onEdit((trip) => removeItem(trip, day, index), "remove"),
                         },
                       ]}
                     />

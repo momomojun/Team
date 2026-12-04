@@ -1,6 +1,6 @@
 [project]
 name = "nps-copilot"
-version = "0.7.3"
+version = "0.7.4"
 description = "NPS Guide Copilot: LLM intake and explanation on top of the deterministic NPS Guide trip engine (CSYE 7374 LLMOps)"
 requires-python = ">=3.11"
 # pydantic：启动时校验数据快照（nps_copilot/snapshot.py，计划书 §4）；FastAPI 本来也要它
@@ -16,7 +16,8 @@ rag = ["psycopg[binary]>=3.2"]
 # 评测记到 MLflow、向量检索对照实验（可选，只在本机跑）
 experiments = ["mlflow>=3.0", "chromadb>=1.0"]
 tts = ["kokoro-onnx>=0.6", "onnxruntime>=1.20", "misaki[zh]>=0.9.4", "soundfile>=0.13"]
-dev = ["pytest>=8", "jsonschema>=4.21", "ruff>=0.6"]
+# httpx：FastAPI 的 TestClient 要它，没装时接口测试（test_guard、test_feedback）会被跳过（12-04 发现一条早就过时的测试一直没跑）
+dev = ["pytest>=8", "jsonschema>=4.21", "ruff>=0.6", "httpx>=0.27"]
 
 [build-system]
 requires = ["setuptools>=68"]

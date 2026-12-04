@@ -5,6 +5,7 @@ import { CommonsImage } from "@/components/commons-image";
 import { IconArrowDown, IconArrowUp, IconCheck, IconClose } from "@/components/icons";
 import type { HeaderPhoto } from "@/components/site/page-header";
 import { fill } from "@/i18n/format";
+import { noteCopilotApplied, sendFeedback, type FeedbackReason } from "@/lib/copilot/feedback";
 import { replyBlocks, type DayBlock, type ReplyBlock } from "@/lib/copilot/reply-blocks";
 import { useTrip, type Trip } from "@/lib/trip-store";
 import { dayColor } from "./day-colors";
@@ -53,6 +54,11 @@ interface Message {
   fresh?: boolean;
   /** 出错的 note：可以再试一次 */
   retry?: string;
+  /** Copilot 的会话号和第几轮：👍 👎 按它对上 Copilot 日志里的这一轮（12-04；恢复出来的旧对话没有，不显示 👍 👎） */
+  session?: string;
+  turn?: number | null;
+  /** 用户这一轮说的话（反馈里带上） */
+  said?: string;
 }
 
 /** Copilot 边做边报的一步（真实的步骤，不是按时间假装走进度） */
@@ -93,6 +99,7 @@ interface ChatReply {
   question: Question | null;
   steps?: AgentStep[];
   trip: Trip | null;
+  turn?: number | null;
 }
 
 type ChatText = PlannerText["plan"]["copilot"];
@@ -255,8 +262,10 @@ export function CopilotChat({
     setProgress({ steps: [], started });
     const controller = new AbortController();
     abort.current = controller;
-    const note = (textOf: string, retry?: string) => {
+    const note = (textOf: string, retry?: string, kind?: string) => {
       const id = newId();
+      // 网页这边出错、连不上、被限流：记一条信号（连不上的时候多半也送不到，算了）
+      if (kind && session.current) void sendFeedback({ session: session.current, signal: "client_error", detail: kind, said: message });
       if (offscreenRef.current) setNotice(id);
       setMessages((current) => [...current, { id, role: "note", text: textOf, ...(retry ? { retry } : {}) }]);
     };
@@ -300,6 +309,7 @@ export function CopilotChat({
         note(
           reply?.error === "offline" ? t.offline : reply?.error === "rate_limited" ? fill(t.rateLimited, { n: reply.retryAfter ?? 60 }) : t.error,
           message,
+          reply?.error ?? `http_${response.status}`,
         );
         return;
       }
@@ -313,6 +323,8 @@ export function CopilotChat({
         if (key !== lastTrip.current && onTrip(reply.trip)) {
           lastTrip.current = key;
           applied = true;
+          // 之后十几分钟里用户自己改行程，算一条“排得不合心意”的信号
+          noteCopilotApplied(reply.session, reply.turn ?? null, message);
         }
       }
       const saved = reply;
@@ -333,11 +345,14 @@ export function CopilotChat({
           planned: saved.status === "planned",
           ms: Date.now() - started,
           fresh: true,
+          session: saved.session,
+          turn: saved.turn ?? null,
+          said: message,
         },
       ]);
     } catch {
       if (controller.signal.aborted) note(t.stopped);
-      else note(t.offline, message);
+      else note(t.offline, message, "network");
     } finally {
       abort.current = null;
       setBusy(false);
@@ -346,6 +361,7 @@ export function CopilotChat({
   };
 
   const retry = (said: string) => {
+    if (session.current) void sendFeedback({ session: session.current, signal: "retry", said });
     // 把出错那句的原话拿掉再发一遍（send 会重新加上）
     setMessages((current) => {
       let lastUser = -1;
@@ -899,6 +915,7 @@ function CopilotMessage({
             {copied ? <IconCheck /> : <CopyGlyph />}
             {copied ? t.copied : t.copy}
           </button>
+          {message.session && message.turn ? <FeedbackBar message={message} t={t} /> : null}
           {message.applied && (
             <a href="#plan-overview" className="inline-flex items-center gap-1.5 text-clay-600 transition-colors hover:text-clay-700">
               <IconArrowDown />
@@ -1006,6 +1023,112 @@ function DayStrip({ days, t, english, linked }: { days: DayBlock[]; t: ChatText;
     </section>
   );
 }
+
+const REASONS: FeedbackReason[] = ["misread", "bad_plan", "wrong_answer", "slow", "other"];
+
+/**
+ * 每条回复下面的 👍 👎（12-04，数据飞轮）：点赞直接记；点踩先问哪里不对（可以多选、可以写一句），发送以后写“谢谢”。
+ * 记下的按会话号和第几轮对上 Copilot 日志里的这一轮，后台“用户反馈”里能看到、能复制成评测题
+ */
+function FeedbackBar({ message, t }: { message: Message; t: ChatText }) {
+  const f = t.feedback;
+  const [state, setState] = useState<"idle" | "asking" | "sent">("idle");
+  const [rating, setRating] = useState<"up" | "down" | null>(null);
+  const [reasons, setReasons] = useState<FeedbackReason[]>([]);
+  const [note, setNote] = useState("");
+  const send = (value: "up" | "down", picked: FeedbackReason[] = [], said = "") => {
+    setRating(value);
+    setState("sent");
+    void sendFeedback({
+      session: message.session!,
+      turn: message.turn,
+      rating: value,
+      reasons: picked,
+      note: said.trim(),
+      said: message.said,
+      reply: message.text,
+    });
+  };
+  const thumb = (value: "up" | "down") => (
+    <button
+      type="button"
+      aria-label={value === "up" ? f.up : f.down}
+      title={value === "up" ? f.up : f.down}
+      aria-pressed={rating === value}
+      disabled={state === "sent"}
+      onClick={() => {
+        if (value === "up") send("up");
+        else {
+          setRating("down");
+          setState("asking");
+        }
+      }}
+      className={`inline-flex size-7 items-center justify-center transition-colors disabled:cursor-default ${
+        rating === value ? "text-clay-600" : "text-white/50 hover:text-white"
+      }`}
+    >
+      <ThumbGlyph down={value === "down"} filled={rating === value} />
+    </button>
+  );
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-2">
+      {thumb("up")}
+      {thumb("down")}
+      {state === "sent" && <span className="chat-in ml-1 text-white/55">{f.thanks}</span>}
+      {state === "asking" && (
+        <span className="chat-in mt-1 block w-full basis-full border border-white/12 bg-white/[0.03] p-3 text-[12px] text-white/75">
+          <span className="block">{f.ask}</span>
+          <span className="mt-2 flex flex-wrap gap-1.5">
+            {REASONS.map((reason) => {
+              const on = reasons.includes(reason);
+              return (
+                <button
+                  key={reason}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setReasons((current) => (on ? current.filter((item) => item !== reason) : [...current, reason]))}
+                  className={`border px-2.5 py-1 transition-colors ${on ? "border-clay-600 text-white" : "border-white/20 hover:border-white/45"}`}
+                >
+                  {f.reasons[reason]}
+                </button>
+              );
+            })}
+          </span>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder={f.notePlaceholder}
+            className="mt-2 block w-full resize-none border border-white/15 bg-transparent px-2.5 py-2 text-[13px] text-white placeholder:text-white/35 focus:border-clay-600/70 focus:outline-none"
+          />
+          <span className="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => send("down", reasons, note)} className="bg-gold px-3 py-1.5 text-on-gold hover:bg-gold-deep">
+              {f.send}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRating(null);
+                setState("idle");
+              }}
+              className="text-white/55 hover:text-white"
+            >
+              {f.cancel}
+            </button>
+            <span className="text-[11px] text-white/45">{f.privacy}</span>
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+const ThumbGlyph = ({ down, filled }: { down: boolean; filled: boolean }) => (
+  <svg viewBox="0 0 16 16" aria-hidden className={`size-3.5 ${down ? "rotate-180" : ""}`} fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={1.3} strokeLinejoin="round">
+    <path d="M5.5 14H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h2.5M5.5 14V7l2.6-5.2a1.3 1.3 0 0 1 2.4.8L10 6h3.1a1.4 1.4 0 0 1 1.4 1.6l-.8 5.2A1.4 1.4 0 0 1 12.3 14H5.5Z" />
+  </svg>
+);
 
 const CopyGlyph = () => (
   <svg viewBox="0 0 16 16" aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth={1.3}>

@@ -25,7 +25,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from . import __version__, alerts_live, data_version, embeddings, guard, ledger, monitor, publish, snapshot, steps, tts, vectors
+from . import __version__, alerts_live, data_version, embeddings, feedback, guard, ledger, monitor, publish, snapshot, steps, tts, vectors
 from . import graph as graph_module
 from .pipeline import VERSION, Session, prompt_hashes
 from .plan_client import live_closures
@@ -85,6 +85,19 @@ class NewSession(BaseModel):
 
 class Message(BaseModel):
     text: str
+
+
+class Feedback(BaseModel):
+    """一条用户反馈（feedback.py）：点的 👍 👎（rating）或者网站看出来的信号（signal），按会话号、第几轮对上运行日志"""
+    session: str
+    turn: int | None = None
+    rating: str | None = None
+    reasons: list[str] = []
+    note: str = ""
+    signal: str | None = None
+    detail: str = ""
+    said: str = ""
+    reply: str = ""
 
 
 # 启动时先验货：网站导出的资料字段不对、前后对不上，服务直接起不来（报出每一处），不等到聊天时半路出错（snapshot.py）
@@ -148,8 +161,19 @@ def stats(days: int = 7) -> dict:
     rows = monitor.load(days)
     return {"days": days, "versions": monitor.summarize(rows), "usage": monitor.usage(rows), "daily": monitor.daily(rows),
             "recent": monitor.recent(rows), "alerts": alerts_live.status(),
+            # 用户反馈（12-04）：按版本的 👍 👎、信号，最近几条和评测题草稿
+            "feedback": feedback.summary(rows, feedback.load(days)),
             # 计费总账：这台机器上所有调用（聊天、评测、裁判……），后台再加上每晚 GitHub 上读公告的那一份
             "billing": {**monitor.billing(ledger.load(days)), "machine": ledger.machine()}}
+
+
+@app.post("/feedback")
+def post_feedback(body: Feedback) -> dict:
+    """用户反馈：👍 👎（点踩带原因）或者网站看出来的信号。不调模型，只写进反馈日志"""
+    event = feedback.record(body.model_dump())
+    if event is None:
+        raise HTTPException(400, "bad_feedback")
+    return {"ok": True}
 
 
 @app.post("/sessions")
@@ -167,8 +191,9 @@ def create(body: NewSession) -> dict:
 def reply_body(reply) -> dict:
     # steps：这一轮谁做了什么（调度员、search agent、规划 agent、行程引擎、审查 agent……），网站在回复下面列出来（11-23）
     zh = bool(re.search(r"[一-鿿]", reply.text or ""))
+    # turn：第几轮，网站的 👍 👎 按它对上运行日志里的这一轮（12-04）
     return {"status": reply.status, "text": reply.text, "question": reply.question, "request": reply.request, "result": reply.result,
-            "steps": steps.steps(reply.trace or {}, zh)}
+            "steps": steps.steps(reply.trace or {}, zh), "turn": (reply.trace or {}).get("turn")}
 
 
 @app.post("/sessions/{session_id}/messages")
@@ -178,6 +203,11 @@ def send(session_id: str, body: Message, stream: bool = False):
     session = find_session(session_id)
     if session is None:
         raise HTTPException(404, "没有这个会话")
+    # 这句是在纠正上一轮（“不对，我说的是……”）：给上一轮记一条反馈（不影响这一轮怎么答）
+    try:
+        feedback.note_correction(session_id, session.turn, body.text)
+    except OSError:
+        pass
     if not stream:
         try:
             reply = run_turn(session, body.text)
