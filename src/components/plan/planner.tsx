@@ -32,6 +32,7 @@ import { closedKind, generateTrip, guideParks } from "@/lib/generate-trip";
 import { moonNight } from "@/lib/moon";
 import { byPopularity, popularRank } from "@/lib/popularity";
 import { CommonsImage } from "@/components/commons-image";
+import { noteTripEdit } from "@/lib/copilot/feedback";
 import { drivingMinutesFrom, drivingRoute, type DrivingRoute } from "@/lib/osrm-client";
 import { learnDrive, learnPace, NEUTRAL_PACE, paceAdjusts, pacedMinutes } from "@/lib/personal-pace";
 import {
@@ -722,6 +723,7 @@ export function Planner({
     drop: () => {
       if (dragSource && dragTarget) {
         updateTrip((current) => moveItem(current, dragSource.day, dragSource.index, dragTarget.day, dragTarget.index));
+        noteTripEdit("move");
       }
       setDragSource(null);
       setDragTarget(null);
@@ -1705,7 +1707,10 @@ export function Planner({
                 details={(stop) => detailsFor(stop, view.date ? monthOf(view.date) : tripMonth, () => setOpenId(null))}
                 onSelect={(id) => selectInList(view.day, id)}
                 onHover={hoverStop}
-                onEdit={updateTrip}
+                onEdit={(change, kind) => {
+                  updateTrip(change);
+                  if (kind) noteTripEdit(kind);
+                }}
                 mapsUrl={(stop) => googleMapsUrl(stop, parkNameEn(stop.park))}
                 drag={drag}
                 weather={dayWeather[view.day]}
@@ -1721,7 +1726,10 @@ export function Planner({
                       ranked={rankedFor(0)}
                       searchNear={searchNearFor(0)}
                       text={text}
-                      onChange={(lodging) => updateTrip((current) => setNight(current, 0, lodging))}
+                      onChange={(lodging) => {
+                        updateTrip((current) => setNight(current, 0, lodging));
+                        noteTripEdit("lodging");
+                      }}
                       measure={measure}
                       airbnbHref={airbnbFor(0)}
                       preferCamp={trip.guide?.lodgingPref === "camp"}
@@ -1742,7 +1750,10 @@ export function Planner({
                     previous={trip.nights[night - 1]}
                     searchNear={searchNearFor(night)}
                     text={text}
-                    onChange={(lodging) => updateTrip((current) => setNight(current, night, lodging))}
+                    onChange={(lodging) => {
+                      updateTrip((current) => setNight(current, night, lodging));
+                      noteTripEdit("lodging");
+                    }}
                     measure={measure}
                     airbnbHref={night < trip.dayCount ? airbnbFor(night) : undefined}
                     preferCamp={trip.guide?.lodgingPref === "camp"}

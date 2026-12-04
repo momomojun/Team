@@ -6,7 +6,7 @@
    X-Forwarded-For 第一个，没有就是直接连进来的地址）每分钟、每天各有上限，再加一个所有人加起来每天的总上限；
    超了返回 429 和 Retry-After（还要等几秒）。计数放在内存里：单进程够用，重启清零。
 
-这里不依赖 FastAPI（CI 只装 copilot[dev]），api.py 的中间件调用它。
+这里不依赖 FastAPI（只用标准库），api.py 的中间件调用它。
 """
 from __future__ import annotations
 
@@ -43,6 +43,9 @@ def kind_of(method: str, path: str) -> str | None:
         return "message"
     if method == "GET" and path == "/tts":
         return "tts"
+    # 反馈不花模型额度，但别让人刷满日志（12-04）
+    if method == "POST" and path == "/feedback":
+        return "feedback"
     return None
 
 
@@ -70,6 +73,7 @@ def limits() -> dict[str, Limits]:
         "message": Limits(_env_int("COPILOT_RATE_MINUTE", 20), _env_int("COPILOT_RATE_DAY", 300)),
         # 配音一句一次、讲解版一趟几十句，宽一些
         "tts": Limits(_env_int("COPILOT_RATE_TTS_MINUTE", 120), _env_int("COPILOT_RATE_TTS_DAY", 3000)),
+        "feedback": Limits(_env_int("COPILOT_RATE_FEEDBACK_MINUTE", 30), _env_int("COPILOT_RATE_FEEDBACK_DAY", 500)),
     }
 
 

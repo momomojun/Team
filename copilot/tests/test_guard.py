@@ -124,4 +124,6 @@ def test_stream_passes_through_the_guard(monkeypatch):
     events = [json.loads(line) for line in response.text.splitlines() if line.strip()]
     assert [event.get("step") for event in events[:2]] == ["understand", "plan"]
     assert events[1]["conditions"]["days"] == 3
-    assert events[-1] == {"type": "reply", "status": "planned", "text": "排好了", "question": None, "request": None, "result": None}
+    # 11-23 加了 steps（这一轮谁做了什么）、12-04 加了 turn（反馈按它对上这一轮）：这条测试本机没装 httpx 时一直被跳过，没跟着改
+    assert events[-1] == {"type": "reply", "status": "planned", "text": "排好了", "question": None, "request": None, "result": None,
+                          "steps": [], "turn": None}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { buttonPrimary, buttonSecondary } from "@/components/ui";
 import { type AdminLang } from "./architecture-diagram";
+import { FeedbackPanel, type FeedbackSummary } from "./feedback-panel";
 import { SystemDiagrams } from "./system-diagrams";
 import { TechStack } from "./tech-stack";
 
@@ -159,6 +160,8 @@ interface AdminData {
     alerts: AlertsStatus;
     /** 这台机器上的计费总账（旧版本的服务没有） */
     billing?: Billing;
+    /** 用户反馈（0.7.4 起才有） */
+    feedback?: FeedbackSummary;
   } | null;
   nightly: {
     runs: { id: number; status: string; conclusion: string | null; created: string; url: string; event: string }[];
@@ -958,6 +961,8 @@ export function AdminDashboard({ lang = "zh", locale = "zh-Hans" }: { lang?: Adm
           </div>
         </div>
       </Section>
+
+      {stats?.feedback && <FeedbackPanel data={stats.feedback} lang={lang} />}
 
       {stats && (
         <Section title={t.recent} note={t.recentNote}>

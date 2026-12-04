@@ -24,6 +24,8 @@ interface CopilotReply {
   result: { trip?: unknown } | null;
   /** 这一轮谁做了什么（调度员、search agent、规划 agent、行程引擎、审查 agent……；0.7.1 起才有） */
   steps?: { who: string; text: string; model: boolean }[];
+  /** 第几轮：对话框的 👍 👎 按它对上 Copilot 日志里的这一轮（0.7.4 起才有） */
+  turn?: number | null;
 }
 
 async function call(path: string, body?: unknown, timeout = TIMEOUT_MS, request?: Request): Promise<Response> {
@@ -56,6 +58,7 @@ const shape = (session: string, reply: CopilotReply) => ({
   text: reply.text,
   question: reply.question,
   steps: reply.steps ?? [],
+  turn: reply.turn ?? null,
   trip: reply.status === "planned" ? (reply.result?.trip ?? null) : null,
 });
 

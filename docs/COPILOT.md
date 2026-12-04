@@ -230,6 +230,20 @@ flowchart LR
 - **回归注入测试**（`python eval/injection.py`，11-22，GOALS P34）：故意放进更差的提示词（intake v2）、更弱的模型（Qwen3 4B、Qwen3.5 9B 的录音）、4 种坏数据（字段改名、时区写错、机场不存在、景点 id 重复），期望门禁全部拦下、对照组放行；不调模型、5 秒，CI 和发版每次都跑。
 - **排行程三组对照**（`python eval/planners.py --record | --replay <录音>`，11-22，GOALS P35）：同样 30 条行程请求（从行程质量评测那 110 条里均匀挑），A 只靠模型直接排、B 模型 + 这几座公园的景点资料、C 行程引擎；三组排出来的行程用同一套规则打分（`scripts/compare-planners-lib.mjs`：对不上景点库或不在要去的公园、重复、那个月去不了、要抽签、时间排不开、一天太满、不适合同行的人、没照用户说的做），三组都不排住处；看全对的比例、每条几处违规、耗时中位数和 p95、每千次花费。录音在 `recordings/planners-<模型>.jsonl`，成绩在 RESULTS.md。
 
+## 用户反馈（数据飞轮，12-04）
+
+用户说这一轮不对 → 后台看得到 → 写成评测题 → 修好 → 门禁 → 看点踩少了没有。
+
+- **点的**：对话框每条回复下面的 👍 👎（`src/components/plan/copilot-chat.tsx` 的 `FeedbackBar`）。点踩先选哪里不对（没听懂、行程不合理、回答不对、太慢、其他，可以多选、可以写一句），框里写着“反馈会和这一轮对话一起保存，用来改进 Copilot；不收邮箱、不用登录”。
+- **看出来的**（用户什么都不用做）：
+  - `corrected`：下一句是“不对”“我说的是……”“that's not what I meant”，Copilot 收到那句话时给上一轮记一条（`feedback.CORRECTION`）；
+  - `edited_after`：Copilot 把行程放进行程页以后 15 分钟里，用户自己删景点、挪景点、标跳过、换住处、加景点（`src/lib/copilot/feedback.ts` 的 `noteTripEdit`，每种改法每一轮只记一次）；
+  - `retry`：出错以后点了“再试一次”；`client_error`：网页这边连不上、出错、被限流；
+  - `abandoned`：追问了、30 分钟没再回（不另外存，后台按日志算；回答问题的那一轮不算，答完 Copilot 习惯再问一句“打算什么时候去”）。
+- **怎么对上那一轮**：回复里多了 `turn`（第几轮），反馈带着会话号和第几轮。网站 `/api/copilot/feedback` 转给 Copilot 的 `POST /feedback`（`copilot/nps_copilot/feedback.py`），写进运行日志旁边的 `runs/feedback/<日期>.jsonl`（Modal 上在 Volume 里）。只存原话、回复的开头（1500 字以内）、原因和那一句。按来源限流：每分钟 30 条、每天 500 条（`COPILOT_RATE_FEEDBACK_MINUTE`、`COPILOT_RATE_FEEDBACK_DAY`）。
+- **后台“用户反馈”**（`/stats` 的 `feedback`，`src/components/admin/feedback-panel.tsx`）：按版本的轮数、👍 👎、点踩比例、点踩的原因、各种信号的次数；新版本上线以后点踩、纠正变多，就是该回滚的信号（和下面的监控指标一起看）。最近 40 条：这一趟前面说过的话、回复的开头、哪里不对。每条有“复制成评测题草稿”：和 `eval/cases/live-v1.jsonl` 一样的格式，这一趟说过的话一句一轮，最后一轮的期望写着 TODO。粘进 `eval/cases/` 的新文件，按 GUIDE.md 的“加评测样例”先写好期望、提交，再第一次跑。
+- 旧版本的 Copilot（0.7.3 以前）回复里没有 `turn`，网站就不显示 👍 👎。
+
 ## 监控指标
 
 `python -m nps_copilot stats [--days 7]` 读运行日志，按“Copilot 版本 · 提示词版本”分组：

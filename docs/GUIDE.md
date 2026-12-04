@@ -288,7 +288,7 @@ cd copilot && COPILOT_PROMPT_INTAKE=v2 python eval/run.py --record --plan
 
 ### 加评测样例
 
-1. 新建 `copilot/eval/cases/<名字>.jsonl`，每行一组对话和期望（格式照着现有的写）。
+1. 新建 `copilot/eval/cases/<名字>.jsonl`，每行一组对话和期望（格式照着现有的写）。用户反馈来的坏例子：后台“用户反馈”里点“复制成评测题草稿”，粘进来再补期望（见 [COPILOT.md](COPILOT.md#用户反馈数据飞轮12-04)）。
 2. **先提交期望，再第一次跑**，成绩才可信。
 3. 用真模型跑并录音：`cd copilot && python eval/run.py --cases eval/cases/<名字>.jsonl --record --plan`。
 4. 成绩写进 [RESULTS.md](../copilot/eval/RESULTS.md)；要当门禁就加一个 `baseline-<名字>.json`，在 `ci.yml` 和 `release.yml` 里各加一步。看过失败再修了代码的，那一批就不再算没见过的数据。

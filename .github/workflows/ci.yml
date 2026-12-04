@@ -51,7 +51,7 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: copilot/pyproject.toml
-      - run: pip install -e "copilot[dev]"
+      - run: pip install -e "copilot[dev,api]"
       - name: Lint (ruff)
         run: ruff check copilot
       - name: Unit and integration tests
