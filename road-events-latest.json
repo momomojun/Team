@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-04",
+ "fetched": "2026-12-05",
  "parks": {
-  "yose": "2026-12-04",
-  "seki": "2026-12-04",
-  "crla": "2026-12-04",
-  "lavo": "2026-12-04",
-  "mora": "2026-12-04",
-  "grsm": "2026-12-04"
+  "yose": "2026-12-05",
+  "seki": "2026-12-05",
+  "crla": "2026-12-05",
+  "lavo": "2026-12-05",
+  "mora": "2026-12-05",
+  "grsm": "2026-12-05"
  },
  "closures": [
   {
@@ -211,25 +211,6 @@
    "segments": 10
   },
   {
-   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-03#2026-12-04",
-   "park": "crla",
-   "roadNames": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-03",
-   "until": "2026-12-04",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "segments": 2
-  },
-  {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
    "park": "grsm",
    "roadNames": [
@@ -295,25 +276,6 @@
     "and Rich Mountain Road"
    ],
    "segments": 14
-  },
-  {
-   "key": "grsm#Fighting Creek Gap Road#2026-12-02#2026-12-04",
-   "park": "grsm",
-   "roadNames": [
-    "Fighting Creek Gap Road"
-   ],
-   "from": "2026-12-02",
-   "until": "2026-12-04",
-   "untilVerified": false,
-   "impact": "some-lanes-closed",
-   "type": "work-zone",
-   "description": "The park is conducting single lane closures on Fighting Creek Gap Road from 8 a.m. to 5 p.m. Dec. 2-4 for hazard tree removal. Please follow all posted signage and drive with caution in work zones.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Fighting Creek Gap Road"
-   ],
-   "segments": 2
   },
   {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
@@ -396,13 +358,13 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-12-03#2026-12-04",
+   "key": "mora#Paradise Road#2026-12-04#2026-12-05",
    "park": "mora",
    "roadNames": [
     "Paradise Road"
    ],
-   "from": "2026-12-03",
-   "until": "2026-12-04",
+   "from": "2026-12-04",
+   "until": "2026-12-05",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "incident",
@@ -513,14 +475,6 @@
  ],
  "unmapped": [
   {
-   "park": "crla",
-   "roads": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-03",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
-  },
-  {
    "park": "grsm",
    "roads": [
     "Straight Fork and Balsam Mtn Road Closed"
@@ -550,14 +504,6 @@
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
   },
   {
-   "park": "grsm",
-   "roads": [
-    "Fighting Creek Gap Road"
-   ],
-   "from": "2026-12-02",
-   "description": "The park is conducting single lane closures on Fighting Creek Gap Road from 8 a.m. to 5 p.m. Dec. 2-4 for hazard tree removal. Please follow all posted signage and drive with caution in work zones."
-  },
-  {
    "park": "mora",
    "roads": [
     "Carbon River Entrance",
@@ -581,7 +527,7 @@
    "roads": [
     "Paradise Road"
    ],
-   "from": "2026-12-03",
+   "from": "2026-12-04",
    "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
