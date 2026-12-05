@@ -34,8 +34,8 @@ def test_a_turn_runs_through_the_graph_and_survives_a_restart(tmp_path, monkeypa
     first = graph.send(session.id, PLAN)
     assert first.status == "planned" and len(first.result["days"]) == 4
     assert first.trace["dispatch"] and first.trace["status"] == "planned"
-    # 流程图：understand 之后按调度员的决定走 dispatch 或 legacy，都到 finish
-    assert set(graph.app.get_graph().nodes) >= {"understand", "dispatch", "legacy", "finish"}
+    # 流程图：包含一级多 agent 节点（team_plan、plan_trip、team_review、finalize）
+    assert set(graph.app.get_graph().nodes) >= {"understand", "dispatch", "legacy", "team_plan", "plan_trip", "team_review", "finalize", "finish"}
 
     # 重启：新的流程图对象、同一个检查点文件，内存里什么都没有
     again = CopilotGraph(lambda: provider, db=db)
@@ -58,3 +58,23 @@ def test_graph_reports_progress_like_send(tmp_path, monkeypatch):
     session.progress = events.append
     graph.send(session.id, PLAN)
     assert [event["step"] for event in events] == ["understand", "read", "plan", "write"]
+
+
+def test_graph_executes_team_plan_and_review_nodes_in_loop(tmp_path, monkeypatch):
+    monkeypatch.setenv("COPILOT_RUNS", str(tmp_path / "runs"))
+    monkeypatch.setenv("COPILOT_TEAM", "1")
+    provider = ScriptedProvider([
+        {"actions": [{"type": "conditions"}]},
+        extraction(parks=["布莱斯峡谷"], dates=["2027年9月8日"], duration="2天", origin="LAS", preferences=["适中"]),
+        {"wishes": [{"kind": "slot_each_day", "evidence": "每天看日落", "slot": "sunset"}]},
+        {"actions": [{"type": "give_up", "wish": 1}], "reason": "最后一天要赶回机场"},
+    ])
+    graph = CopilotGraph(lambda: provider, db=tmp_path / "team.sqlite")
+    session = graph.create("2026-11-21")
+    session.log = False
+    visited: list[str] = []
+    for chunk in graph.app.stream({"message": "2027年9月8日从LAS去布莱斯峡谷玩2天，适中，每天看日落"}, graph._config(session.id)):
+        visited.extend(chunk.keys())
+    assert visited == ["understand", "dispatch", "team_plan", "plan_trip", "team_review", "finalize", "finish"]
+    assert "team_plan" in session.history[-1][1] or "日落" in session.history[-1][1]
+    assert "team_review" in graph.mermaid()

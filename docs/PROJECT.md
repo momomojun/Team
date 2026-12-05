@@ -30,7 +30,7 @@
 所有要求和承诺的完成情况、还没完成的完整清单见 [GOALS.md](GOALS.md)；这里只写接下来按什么顺序做（距离 12 月 10 日项目演示只剩 6 天）。
 
 1. ~~**确认 copilot-v0.7.4 上线、补齐 P0 文档与周报**~~（12-04 做完）：`copilot-v0.7.4` 已发版上线，11-05 至 12-03 五周周报已补齐到 `docs/scrum/`，[ADR.md](ADR.md) 与 [DEMO.md](DEMO.md) 已就绪，反馈回归门禁 `feedback-v1.jsonl` 已接入 `pytest`。
-2. **P1 核心加分项（12-05 – 12-08）**：跑一组 `COPILOT_STEP_MODELS` 模型路由成本-质量对照实验；给 `monitor.py` 补上 SLO 阈值自动告警检查；按需评估将 `team.py` 拆入 LangGraph 一级节点。
+2. ~~**P1 核心 LLMOps 加分项**~~（12-04 做完）：`monitor.py` 已上线 `check_slo` 阈值检查与 `.github/workflows/slo-monitor.yml` 每日自动告警闭环；`team.py` 已拆入 `graph.py` 一级 LangGraph 节点（含 `plan_trip ↔ team_review` 循环边与 SQLite 检查点）；`eval/routing.py` 完成 `COPILOT_STEP_MODELS` 6 组模型路由成本–质量对照实验（见 [RESULTS.md](../copilot/eval/RESULTS.md)）。
 3. **P2 EvalOps 与运维深化（演示前）**：12 月 8 日前后用线上 Gemini 重跑 `live-v1` 与新建 15–20 组未泄露盲测集；在 `copilot-staging.yml` 追加真实 LLM Canary 探针；在 `guard.py` 补入口安全护栏。
 4. **12 月 10 日演示与期末报告定稿**（A8）：按 [DEMO.md](DEMO.md) 三人合练 6 分钟演示（含 Modal 回滚），定稿期末报告。
 

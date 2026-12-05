@@ -39,7 +39,7 @@ os.environ.setdefault("COPILOT_LIVE", "0")
 from nps_copilot import data_version  # noqa: E402
 from nps_copilot.catalog import ROOT  # noqa: E402
 from nps_copilot.pipeline import Session, prompt_hashes  # noqa: E402
-from nps_copilot.providers import ProviderError, RecordingProvider, ReplayProvider, from_env  # noqa: E402
+from nps_copilot.providers import ProviderError, RecordingProvider, ReplayProvider, from_env, step_models  # noqa: E402
 from guard import StopEarly, safe_name  # noqa: E402
 import tracking  # noqa: E402
 
@@ -134,8 +134,10 @@ def main() -> int:
         fallback = RecordingProvider(StopEarly(from_env()), args.replay) if args.fill else None
         provider, label = ReplayProvider(args.replay, fallback=fallback), f"replay:{args.replay.stem}" + ("+fill" if args.fill else "")
     else:
-        provider = StopEarly(from_env())
+        provider = StopEarly(step_models(from_env()))
         label = provider.model
+        if os.environ.get("COPILOT_STEP_MODELS"):
+            label = f"{label}+routed"
         if args.record:
             path = HERE / "recordings" / f"{safe_name(provider.model)}-{args.cases.stem}.jsonl"
             path.unlink(missing_ok=True)

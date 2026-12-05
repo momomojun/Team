@@ -568,85 +568,109 @@ def review(provider: Provider, wishes: list[Wish], status: list[dict], result: d
     return [action for action in actions if isinstance(action, dict) and action.get("type") in ACTIONS], trace
 
 
-def negotiate(provider: Provider, plan: Plan, request: dict, call, plan_fn) -> Outcome:
-    """引擎排出的第一版 → 检查 → 代码先修能修的 → 审查 agent 最多 3 轮。只留检查结果更好的版本"""
+def start_negotiation(plan: Plan, request: dict, call, plan_fn) -> Outcome:
+    """引擎排出的第一版 → 逐条检查 → 代码先修能自动修的（只住一家 / 最多两家）"""
     checks = [wish.check() for wish in plan.wishes]
     trace: dict = {"rounds": []}
     status = grade(call.result, checks)
     best = Outcome(request, call.result, call, status, set(), trace)
     trace["first"] = [item["ok"] for item in status]
 
-    def consider(new_request: dict, new_call, label: str, given_up: set[int]) -> bool:
-        nonlocal best
-        new_status = grade(new_call.result, checks)
-        better = _score(new_status, new_call.result, given_up) < _score(best.status, best.result, given_up)
-        trace["rounds"].append({"by": label, "ok": [item["ok"] for item in new_status], "kept": better})
-        if better:
-            best = Outcome(new_request, new_call.result, new_call, new_status, set(given_up), trace)
-        return better
-
-    # 代码自己会修的：只住一家、最多两家
     for i, wish in enumerate(plan.wishes):
         if wish.kind == "max_lodgings" and not best.status[i]["ok"]:
             merged = one_lodging(best.request, best.result, wish.params["count"], plan_fn)
             if merged:
-                consider(merged[0], merged[2], "one_lodging", best.given_up)
+                consider_candidate(plan, best, merged[0], merged[2], "one_lodging")
+    return best
 
-    given_up = set(best.given_up)
-    for _ in range(MAX_ROUNDS):
-        open_items = [i for i in best.missed if i not in given_up]
-        if not open_items:
-            break
-        actions, review_trace = review(provider, plan.wishes, best.status, best.result, given_up)
-        trace["rounds"].append({"review": review_trace})
-        if not actions:
-            break
-        trial = dict(best.request)
-        changed = False
-        planned = {stop["id"] for day in best.result["days"] for stop in day["stops"]}
-        skipped = {item["id"] for item in best.result.get("skipped") or []}
-        merge_to = None
-        for action in actions:
-            kind = action["type"]
-            if kind == "give_up" and isinstance(action.get("wish"), int) and 1 <= action["wish"] <= len(plan.wishes):
-                given_up.add(action["wish"] - 1)
-            elif kind == "relax_pace" and trial.get("pace") in SLOWER:
-                trial["pace"] = SLOWER[trial["pace"]]
-                changed = True
-            elif kind == "drop_stop" and action.get("id") in planned and action["id"] not in (trial.get("include") or []):
-                trial["exclude"] = [*dict.fromkeys([*(trial.get("exclude") or []), action["id"]])]
-                changed = True
-            elif kind == "add_stop" and action.get("id") in skipped:
-                trial["include"] = [*dict.fromkeys([*(trial.get("include") or []), action["id"]])]
-                trial["exclude"] = [i for i in trial.get("exclude") or [] if i != action["id"]]
-                changed = True
-            elif kind == "one_lodging" and action.get("count"):
-                merge_to = action["count"]
-        if merge_to:
-            merged = one_lodging(trial, best.result, merge_to, plan_fn)
-            if merged:
-                trial, changed = merged[0], True
-        if not changed:
-            best.given_up = set(given_up)
-            continue
-        try:
-            new_call = plan_fn(trial)
-        except Exception as error:  # 审查 agent 改出来的请求引擎不收：这一轮不算
-            trace["rounds"].append({"error": str(error)})
-            continue
-        if not consider(trial, new_call, "review", given_up):
-            best.given_up = set(given_up)
-    best.given_up = given_up
-    best.trace = trace
-    # 和平常的排法比：为了这些要求少去了哪些（只看景点，不看顺序）
+
+def consider_candidate(plan: Plan, best: Outcome, new_request: dict, new_call, label: str) -> bool:
+    """用判分脚本检查新排出来的一版；比当前 best 更好才替换"""
+    checks = [wish.check() for wish in plan.wishes]
+    new_status = grade(new_call.result, checks)
+    better = _score(new_status, new_call.result, best.given_up) < _score(best.status, best.result, best.given_up)
+    best.trace["rounds"].append({"by": label, "ok": [item["ok"] for item in new_status], "kept": better})
+    if better:
+        best.request = new_request
+        best.result = new_call.result
+        best.call = new_call
+        best.status = new_status
+    return better
+
+
+def open_missed(outcome: Outcome) -> list[int]:
+    """还有没做到、又还没放弃的要求下标"""
+    return [i for i in outcome.missed if i not in outcome.given_up]
+
+
+def propose_review_round(provider: Provider, plan: Plan, best: Outcome, plan_fn) -> tuple[dict | None, bool]:
+    """运行一轮审查 agent：返回 (调整后待重排的 request 或 None, 是否提前结束商量)"""
+    if not open_missed(best):
+        return None, True
+    actions, review_trace = review(provider, plan.wishes, best.status, best.result, best.given_up)
+    best.trace["rounds"].append({"review": review_trace})
+    if not actions:
+        return None, True
+    trial = dict(best.request)
+    changed = False
+    planned = {stop["id"] for day in best.result["days"] for stop in day["stops"]}
+    skipped = {item["id"] for item in best.result.get("skipped") or []}
+    merge_to = None
+    for action in actions:
+        kind = action["type"]
+        if kind == "give_up" and isinstance(action.get("wish"), int) and 1 <= action["wish"] <= len(plan.wishes):
+            best.given_up.add(action["wish"] - 1)
+        elif kind == "relax_pace" and trial.get("pace") in SLOWER:
+            trial["pace"] = SLOWER[trial["pace"]]
+            changed = True
+        elif kind == "drop_stop" and action.get("id") in planned and action["id"] not in (trial.get("include") or []):
+            trial["exclude"] = [*dict.fromkeys([*(trial.get("exclude") or []), action["id"]])]
+            changed = True
+        elif kind == "add_stop" and action.get("id") in skipped:
+            trial["include"] = [*dict.fromkeys([*(trial.get("include") or []), action["id"]])]
+            trial["exclude"] = [i for i in trial.get("exclude") or [] if i != action["id"]]
+            changed = True
+        elif kind == "one_lodging" and action.get("count"):
+            merge_to = action["count"]
+    if merge_to:
+        merged = one_lodging(trial, best.result, merge_to, plan_fn)
+        if merged:
+            trial, changed = merged[0], True
+    return (trial if changed else None), False
+
+
+def apply_review_candidate(plan: Plan, best: Outcome, trial: dict, plan_fn) -> None:
+    """用行程引擎重排审查 agent 调整后的请求，更好才留"""
+    try:
+        new_call = plan_fn(trial)
+    except Exception as error:  # 审查 agent 改出来的请求引擎不收：这一轮不算
+        best.trace["rounds"].append({"error": str(error)})
+        return
+    consider_candidate(plan, best, trial, new_call, "review")
+
+
+def finish_negotiation(best: Outcome, request: dict, plan_fn) -> Outcome:
+    """和平常不带软要求的排法对比，记下少去了哪些景点"""
     try:
         usual = plan_fn({key: value for key, value in request.items() if key != "prefs"}).result
         now = {stop["id"] for day in best.result["days"] for stop in day["stops"]}
         best.lost = [stop["id"] for day in usual["days"] for stop in day["stops"] if stop["id"] not in now]
-        trace["lost"] = best.lost
+        best.trace["lost"] = best.lost
     except Exception as error:  # 平常的排法排不出来：不比了
-        trace["lost_error"] = str(error)
+        best.trace["lost_error"] = str(error)
     return best
+
+
+def negotiate(provider: Provider, plan: Plan, request: dict, call, plan_fn) -> Outcome:
+    """引擎排出的第一版 → 检查 → 代码先修能修的 → 审查 agent 最多 3 轮。只留检查结果更好的版本"""
+    best = start_negotiation(plan, request, call, plan_fn)
+    for _ in range(MAX_ROUNDS):
+        trial, stop = propose_review_round(provider, plan, best, plan_fn)
+        if stop:
+            break
+        if trial is not None:
+            apply_review_candidate(plan, best, trial, plan_fn)
+    return finish_negotiation(best, request, plan_fn)
 
 
 # ---------- 第 5 步：取舍说明（代码按检查的事实写，中英文） ----------

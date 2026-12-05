@@ -159,10 +159,13 @@ def speak(text: str, lang: str = "zh-CN", voice: str | None = None) -> Response:
 def stats(days: int = 7) -> dict:
     days = max(1, min(days, 90))
     rows = monitor.load(days)
+    fb_events = feedback.load(days)
     return {"days": days, "versions": monitor.summarize(rows), "usage": monitor.usage(rows), "daily": monitor.daily(rows),
             "recent": monitor.recent(rows), "alerts": alerts_live.status(),
             # 用户反馈（12-04）：按版本的 👍 👎、信号，最近几条和评测题草稿
-            "feedback": feedback.summary(rows, feedback.load(days)),
+            "feedback": feedback.summary(rows, fb_events),
+            # SLO 健康与告警检查
+            "slo": monitor.check_slo(rows, fb_events),
             # 计费总账：这台机器上所有调用（聊天、评测、裁判……），后台再加上每晚 GitHub 上读公告的那一份
             "billing": {**monitor.billing(ledger.load(days)), "machine": ledger.machine()}}
 

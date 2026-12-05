@@ -964,3 +964,25 @@ soft-v1 回放（不调模型）：
 ```bash
 cd copilot && COPILOT_PROVIDER=gemini COPILOT_QA_AGENT=1 python eval/conversation.py --cases eval/cases/live-v1.jsonl
 ```
+
+## 2026-12-04：`COPILOT_STEP_MODELS` 模型路由成本–质量–延迟三维对照实验（FinOps）
+
+将 `providers.CHAT_STEPS` 扩展到完整 7 步（`dispatch`、`intake`、`qa`、`agent`、`team_plan`、`team_review`、`writer`），并用 `eval/routing.py` 在 `soft-v1`（30 道多 agent 软要求题，34 条检查）上同时对比了 **全量单一模型**、**本机–云端混合路由（A/B/C）** 与 **纯云端可上线路由（D/E，Modal 生产环境直接可用）** 的三维表现（成本按 `monitor.estimate_cost` 折算：Gemini 按 `LIST_PRICES` 付费标价 `$0.30/$2.50` per 1M tokens、DeepSeek 按官网分时折算价、本机按 250W 电费 `$0.17/kWh`）：
+
+| 路由策略 | 部署可用性 | 全对题数 | 软要求检查 | P50 模型耗时 | P95 模型耗时 | 总调用 | 每千次行程成本（USD） |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 全量本机 4B (`qwen3.5:4b`) | 仅本机 | 27/30 | 32/34 | 3233 ms | 4965 ms | 94 | $0.041 |
+| 全量本机强模型 (`qwen3.5:35b-a3b`) | 仅本机 | 29/30 | 33/34 | 8360 ms | 14214 ms | 94 | $0.106 |
+| 全量云端 Gemini (`gemini-3.5-flash-lite`) | **Modal 线上** | 28/30 | 33/34 | 3492 ms | 7859 ms | 96 | $1.274（免费档 $0） |
+| 全量云端 DeepSeek (`deepseek-flash`) | **Modal 线上** | 28/30 | 33/34 | 2352 ms | 3749 ms | 95 | $1.113 |
+| **本云混合路由 A**（`dispatch/intake=4B`，`team_plan/team_review/qa=Gemini`） | 本机 + 云端 | **28/30** | **33/34** | 3556 ms | 8072 ms | 95 | **$0.581**（较全量 Gemini 省 **54.4%**） |
+| **全本机分层路由 B**（`dispatch/intake=4B`，`team_plan/team_review/qa=35B-A3B`） | 仅本机 | **29/30** | **33/34** | 4734 ms | 7698 ms | 94 | **$0.062**（P50 快 **43.4%**，成本降 **41.5%**） |
+| **混合分层路由 C**（`dispatch/intake=Gemini`，`team_plan/team_review/qa=35B-A3B`） | 本机 + 云端 | **29/30** | **33/34** | 4448 ms | 7653 ms | 95 | **$0.722**（准确率+1，较全量 35B 快 **46.8%**） |
+| **纯云端路由 D**（`dispatch/intake=DeepSeek`，`team_plan/review/qa=Gemini`） | **Modal 线上** | **28/30** | **33/34** | 3204 ms | 7687 ms | 95 | **$1.133**（高频入口分流至无日限额 DeepSeek） |
+| **纯云端路由 E**（`dispatch/intake=Gemini`，`team_plan/review/qa=DeepSeek`） | **Modal 线上** | **28/30** | **33/34** | **2694 ms** | **3749 ms** | 96 | **$1.222**（61 次前门免费 Gemini + 核心规划 DeepSeek，**P95 尾部延迟减半** `7859→3749 ms`） |
+
+- **核心发现**：
+  1. `dispatch` + `intake` 占总调用量的 ~65%–76%。混合场景下把入口交给本机 4B 可省 41%–54% 成本；
+  2. **Modal 线上演示场景** 没有 Ollama，因此不能把 4B/35B 配进线上路由，而应采用 **纯云端路由 D 或 E**：尤其是**方案 E**（前门 `dispatch/intake=gemini`，复杂规划与校验 `team_plan/team_review/qa=deepseek:deepseek-flash`），在保持 `28/30` 准确率的同时将 **P95 尾部延迟从 `7859 ms` 直接腰斩至 `3749 ms`**，且每一步都在 `ProviderChain([step_provider, cloud_chain])` 保护之下——任一步遇到免费档 429 限流或超时都会自动退回全量容错链（Gemini → Nemotron → Groq → DeepSeek），不会阻塞线上演示。
+- **线上生效命令**（Modal Secret `nps-copilot` 添加即可，无需改镜像代码）：`COPILOT_STEP_MODELS="dispatch=gemini,intake=gemini,team_plan=deepseek:deepseek-flash,team_review=deepseek:deepseek-flash,qa=deepseek:deepseek-flash"`。
+
