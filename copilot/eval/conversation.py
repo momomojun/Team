@@ -39,7 +39,7 @@ from nps_copilot import steps as steps_module  # noqa: E402
 from nps_copilot.pipeline import Session, prompt_hashes  # noqa: E402
 from guard import StopEarly, safe_name  # noqa: E402
 import tracking  # noqa: E402
-from nps_copilot.providers import FaultyProvider, ProviderChain, ProviderError, RecordingProvider, ReplayProvider, from_env  # noqa: E402
+from nps_copilot.providers import FaultyProvider, ProviderChain, ProviderError, RecordingProvider, ReplayProvider, from_env, step_models  # noqa: E402
 from run import subset  # noqa: E402
 
 REFERENCE = "2026-10-18"
@@ -142,8 +142,10 @@ def main() -> int:
             provider = ProviderChain([faulty, provider]) if args.chaos_backup else faulty
             label += f"+chaos{args.chaos:g}" + ("+backup" if args.chaos_backup else "")
     else:
-        provider = StopEarly(from_env())  # 默认本机 Ollama；COPILOT_PROVIDER=gemini / openai / openrouter 换商业 API（对照实验）
+        provider = StopEarly(step_models(from_env()))  # 默认本机 Ollama；COPILOT_PROVIDER / COPILOT_STEP_MODELS 换商业 API 或分步路由
         label = provider.model
+        if os.environ.get("COPILOT_STEP_MODELS"):
+            label = f"{label}+routed"
         if args.record:
             suffix = args.cases.stem.replace("conversation", "conversation")
             path = HERE / "recordings" / f"{safe_name(provider.model)}-{suffix}.jsonl"

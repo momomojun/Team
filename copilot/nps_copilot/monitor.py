@@ -419,3 +419,86 @@ def report(days: int = 7, runs: Path = RUNS) -> str:
         if used["days"]:
             lines.append("  每天花费：" + "，".join(f"{day} ${cost:.4f}" for day, cost in used["days"].items()))
     return "\n".join(lines)
+
+
+# SLO 告警红线：超过即建议在 /admin 检查或触发 Modal 回滚；可通过环境变量覆盖
+SLO_THRESHOLDS = {
+    "min_turns": 10,              # 样本太少（比如刚清空或测试）不误报
+    "max_error_rate": 0.05,       # 业务/引擎报错率（status == error / turns）> 5%
+    "max_call_error_rate": 0.15,  # 模型 API 调用失败率 > 15%
+    "max_writer_fallback": 0.15,  # Writer 忠实度不通过退回模板率 > 15%（至少 5 次模型改写）
+    "max_qa_fallback": 0.15,      # QA 数字编造退回原文率 > 15%（至少 5 次提问）
+    "max_dispatch_error": 0.10,   # 调度员失败率 > 10%
+    "max_p90_latency_ms": 25000,  # P90 单轮耗时 > 25 秒
+    "max_down_rate": 0.25,        # 用户点踩率（👎 / (👍+👎)）> 25%（至少 5 次评价）
+}
+
+
+def check_slo(rows: list[dict], feedback_events: list[dict] | None = None,
+              thresholds: dict | None = None) -> dict:
+    """检查最近运行日志与用户反馈是否触及 SLO 红线，供 /stats 看板与 GitHub Actions 自动告警用"""
+    limits = {**SLO_THRESHOLDS, **(thresholds or {})}
+    turns = len(rows)
+    summary_by_ver = summarize(rows)
+    planned = sum(v["planned"] for v in summary_by_ver.values())
+    errors = sum(v["error"] for v in summary_by_ver.values())
+    writer_model = sum(v["writer_model"] for v in summary_by_ver.values())
+    writer_fb = sum(v["writer_fallback"] for v in summary_by_ver.values())
+    questions = sum(v["questions"] for v in summary_by_ver.values())
+    qa_fb = sum(v["qa_fallback"] for v in summary_by_ver.values())
+    dispatched = sum(v["dispatched"] for v in summary_by_ver.values())
+    dispatch_err = sum(v["dispatch_errors"] for v in summary_by_ver.values())
+
+    used = usage(rows)
+    ok_calls = sum(m["calls"] for m in used["models"].values())
+    err_calls = sum(m["errors"] for m in used["models"].values())
+    total_calls = ok_calls + err_calls
+
+    latencies = sorted(row["latency_ms"] for row in rows if isinstance(row.get("latency_ms"), (int, float)))
+    p90_ms = latencies[int(len(latencies) * 0.9) - 1] if len(latencies) >= 10 else None
+
+    rated_up = sum(1 for e in (feedback_events or []) if e.get("rating") == "up")
+    rated_down = sum(1 for e in (feedback_events or []) if e.get("rating") == "down")
+    rated = rated_up + rated_down
+
+    metrics = {
+        "turns": turns,
+        "planned": planned,
+        "error_rate": round(errors / turns, 4) if turns else None,
+        "call_error_rate": round(err_calls / total_calls, 4) if total_calls else None,
+        "writer_fallback_rate": round(writer_fb / writer_model, 4) if writer_model >= 5 else None,
+        "qa_fallback_rate": round(qa_fb / questions, 4) if questions >= 5 else None,
+        "dispatch_error_rate": round(dispatch_err / (dispatched + dispatch_err), 4) if (dispatched + dispatch_err) >= 5 else None,
+        "p90_latency_ms": p90_ms,
+        "down_rate": round(rated_down / rated, 4) if rated >= 5 else None,
+        "rated": rated,
+    }
+
+    if turns < limits["min_turns"]:
+        return {"status": "insufficient_data", "turns": turns, "min_turns": limits["min_turns"],
+                "metrics": metrics, "breaches": [], "recommend_rollback": False, "thresholds": limits}
+
+    breaches: list[dict] = []
+    checks = [
+        ("error_rate", metrics["error_rate"], limits["max_error_rate"], "请求/行程引擎报错率"),
+        ("call_error_rate", metrics["call_error_rate"], limits["max_call_error_rate"], "模型 API 调用失败率"),
+        ("writer_fallback_rate", metrics["writer_fallback_rate"], limits["max_writer_fallback"], "Writer 忠实度退回模板率"),
+        ("qa_fallback_rate", metrics["qa_fallback_rate"], limits["max_qa_fallback"], "QA 编造拦截退回率"),
+        ("dispatch_error_rate", metrics["dispatch_error_rate"], limits["max_dispatch_error"], "调度员调用失败率"),
+        ("p90_latency_ms", metrics["p90_latency_ms"], limits["max_p90_latency_ms"], "P90 单轮耗时(ms)"),
+        ("down_rate", metrics["down_rate"], limits["max_down_rate"], "用户点踩率"),
+    ]
+    for name, value, threshold, label in checks:
+        if value is not None and value > threshold:
+            breaches.append({"metric": name, "label": label, "value": value, "threshold": threshold})
+
+    return {
+        "status": "alert" if breaches else "ok",
+        "turns": turns,
+        "min_turns": limits["min_turns"],
+        "metrics": metrics,
+        "breaches": breaches,
+        "recommend_rollback": bool(breaches),
+        "thresholds": limits,
+    }
+

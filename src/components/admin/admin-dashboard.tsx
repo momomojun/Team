@@ -162,6 +162,14 @@ interface AdminData {
     billing?: Billing;
     /** 用户反馈（0.7.4 起才有） */
     feedback?: FeedbackSummary;
+    /** SLO 自动巡检状态 */
+    slo?: {
+      status: "ok" | "alert" | "insufficient_data";
+      turns: number;
+      min_turns?: number;
+      breaches: { metric: string; label: string; value: number; threshold: number }[];
+      recommend_rollback: boolean;
+    };
   } | null;
   nightly: {
     runs: { id: number; status: string; conclusion: string | null; created: string; url: string; event: string }[];
@@ -179,7 +187,7 @@ const STALE_DAYS = 3;
 
 const TEXT = {
   zh: {
-    steps: { dispatch: "调度员", intake: "摘条件", qa: "回答问题", writer: "写说明" } as Record<string, string>,
+    steps: { dispatch: "调度员", intake: "摘条件", qa: "回答问题", agent: "Search Agent", team_plan: "规划 Agent", team_review: "审查 Agent", writer: "写说明" } as Record<string, string>,
     status: { planned: "排出行程", needs_input: "追问", error: "出错" } as Record<string, string>,
     seconds: "秒",
     unknown: "不知道",
@@ -217,6 +225,19 @@ const TEXT = {
     cost: "花费（估算）",
     costUnpriced: (n: number) => `${n} 次调用的模型估不了价`,
     costFree: "付费的按实际，免费档按付费档的价，本机按电费",
+    sloLabel: "SLO 健康检查",
+    sloOk: (turns: number) => `全部指标正常（${turns} 轮）`,
+    sloInsufficient: (turns: number, min: number) => `样本暂少（${turns}/${min} 轮），持续观测中`,
+    sloAlert: (n: number) => `触发 ${n} 项 SLO 告警（建议评估 Modal 回滚）`,
+    sloMetrics: {
+      error_rate: "请求/行程引擎报错率",
+      call_error_rate: "模型 API 调用失败率",
+      writer_fallback_rate: "Writer 忠实度退回模板率",
+      qa_fallback_rate: "QA 编造拦截退回率",
+      dispatch_error_rate: "调度员调用失败率",
+      p90_latency_ms: "P90 单轮耗时(ms)",
+      down_rate: "用户点踩率",
+    } as Record<string, string>,
     archTitle: "架构图",
     archNote: "整个网站怎么搭的、一句话经过哪几步、多 agent 怎么排行程、search agent 怎么一步步查、代码怎么上线；模型顺序是服务现在报的",
     stackTitle: "技术栈",
@@ -310,7 +331,7 @@ const TEXT = {
     recentEmpty: "这段时间没有对话。",
   },
   en: {
-    steps: { dispatch: "Dispatcher", intake: "Intake", qa: "Q&A", writer: "Writer" } as Record<string, string>,
+    steps: { dispatch: "Dispatcher", intake: "Intake", qa: "Q&A", agent: "Search agent", team_plan: "Planning agent", team_review: "Review agent", writer: "Writer" } as Record<string, string>,
     status: { planned: "Planned", needs_input: "Follow-up", error: "Error" } as Record<string, string>,
     seconds: "s",
     unknown: "unknown",
@@ -348,6 +369,19 @@ const TEXT = {
     cost: "Cost (estimated)",
     costUnpriced: (n: number) => `${n} calls used a model we can't price`,
     costFree: "paid models at actual price, free tiers at their paid-tier price, the local model at its electricity cost",
+    sloLabel: "SLO health",
+    sloOk: (turns: number) => `All SLOs healthy (${turns} turns)`,
+    sloInsufficient: (turns: number, min: number) => `Insufficient sample (${turns}/${min} turns)`,
+    sloAlert: (n: number) => `${n} SLO breach(es) — consider Modal rollback`,
+    sloMetrics: {
+      error_rate: "Error / trip engine failure rate",
+      call_error_rate: "Model API call failure rate",
+      writer_fallback_rate: "Writer groundedness fallback rate",
+      qa_fallback_rate: "QA hallucination guard fallback rate",
+      dispatch_error_rate: "Dispatcher failure rate",
+      p90_latency_ms: "P90 turn latency (ms)",
+      down_rate: "User thumbs-down rate",
+    } as Record<string, string>,
     archTitle: "Architecture",
     archNote: "How the whole site is built, the steps one message takes, how the agents plan a trip, how the search agent looks things up, and how code reaches production; the model order comes from the running service",
     stackTitle: "Tech stack",
@@ -813,6 +847,36 @@ export function AdminDashboard({ lang = "zh", locale = "zh-Hans" }: { lang?: Adm
           </div>
         )}
       </div>
+
+      {stats?.slo && (
+        <div
+          className={`mt-4 border px-4 py-3 text-[13px] leading-6 ${
+            stats.slo.status === "alert"
+              ? "border-clay-700 bg-clay-700/10 text-ink"
+              : "border-line bg-paper-warm text-ink-soft"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="eyebrow text-mute">{t.sloLabel}</span>
+            <span className={stats.slo.status === "alert" ? "font-medium text-clay-700" : "text-ink"}>
+              {stats.slo.status === "alert"
+                ? t.sloAlert(stats.slo.breaches.length)
+                : stats.slo.status === "ok"
+                  ? t.sloOk(stats.slo.turns)
+                  : t.sloInsufficient(stats.slo.turns, stats.slo.min_turns ?? 10)}
+            </span>
+          </div>
+          {stats.slo.breaches.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-[12px] text-clay-700">
+              {stats.slo.breaches.map((b) => (
+                <li key={b.metric}>
+                  {t.sloMetrics[b.metric] ?? b.label} ({b.metric}): {b.value} &gt; {b.threshold}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <Section title={t.stackTitle} note={t.stackNote}>
         <TechStack lang={lang} />

@@ -1,20 +1,20 @@
-"""用 LangGraph 跑一轮对话（计划书写的“LangGraph 编排”，10-22 做的）。
+"""用 LangGraph 跑一轮对话（计划书写的“LangGraph 编排”）：
 
 流程图（`python -m nps_copilot graph` 画成 Mermaid）：
 
-    START → understand ─┬─ dispatch → finish → END
-                        └─ legacy   ┘
+    START → understand ─┬─ dispatch ─┬─ team_plan ─┬─ plan_trip ─┬─ team_review ─┐
+                        └─ legacy   ─┴─ finish     └─ finish     ├─ finalize    │
+                                                                 └──────◄────────┘
 
-- understand：这一轮开始 + 调度员看整段对话决定做哪几件事（pipeline.Session.begin、understand）；
-- dispatch：按调度员给的几件事做（改条件、排行程、加减景点、换住处、回答问题……，Session.respond）；
-- legacy：调度员关掉、出错，或者用户只是在回答上一句追问（“5”），走原来按规则的流程（也是 Session.respond）；
-- finish：记下对话、写日志，把对话状态存进 LangGraph 的检查点（Session.snapshot）。
+- understand：这一轮开始 + 调度员决定做什么（Session.begin、understand）；
+- dispatch / legacy：条件抽取、问答与编辑（Session.prepare_turn），不需要排行程则直接到 finish；
+- team_plan：规划 agent 摘软要求并校验翻成引擎旋钮（Session.run_team_plan）；
+- plan_trip：确定性行程引擎排行程 + soft-check 判分（Session.run_plan_trip）；
+- team_review：审查 agent 针对未达标软要求协商调整（最多 3 轮，条件边回退到 plan_trip 重排）；
+- finalize：计算取舍说明、Critic 检查与 Writer 生成说明（Session.run_finalize）；
+- finish：写运行日志并存入 LangGraph SQLite 检查点（Session.finish、snapshot）。
 
-每个节点调的都是 pipeline.py 里同一套代码，评测（直接调 Session.send）测到的就是这里跑的。
-检查点存在 SQLite（copilot/data/sessions.sqlite，COPILOT_SESSIONS_DB 可以换；不提交），按会话 id 分：
-Copilot 重启以后，用原来的会话 id 接着说话，条件、行程、改动都还在。
-
-没装 langgraph（pip install "copilot[graph]"）或者设了 COPILOT_GRAPH=0，api.py 照旧直接调 Session.send，会话只在内存里。
+每个节点调用 pipeline.py 里同一套步骤函数，评测（直接调 Session.send）与服务跑完全一致的逻辑。
 """
 from __future__ import annotations
 
@@ -44,8 +44,10 @@ def enabled() -> bool:
 
 class TurnState(TypedDict, total=False):
     message: str
-    # 走哪条路：dispatch（调度员给了能做的事）/ legacy
+    # understand 决定：dispatch / legacy
     route: str
+    # 条件边走向：team_plan / plan_trip / team_review / finalize / finish
+    next_step: str
     # 这一轮的回复（status、text、question、request、result），给 api.py
     reply: dict
     # 对话状态的存档：每轮 finish 写一次
@@ -61,7 +63,7 @@ class CopilotGraph:
 
         self.provider_factory = provider_factory
         self.live: dict[str, Session] = {}
-        # 这一轮的中间结果（调度员的决定、日志的开头）：有 Python 对象，不放进检查点
+        # 这一轮的中间结果（调度员的决定、日志、Outcome）：有 Python 对象，不放进检查点
         self.turns: dict[str, dict] = {}
         self.lock = threading.Lock()
         db.parent.mkdir(parents=True, exist_ok=True)
@@ -69,13 +71,30 @@ class CopilotGraph:
 
         graph = StateGraph(TurnState)
         graph.add_node("understand", self._understand)
-        graph.add_node("dispatch", self._respond)
-        graph.add_node("legacy", self._respond)
+        graph.add_node("dispatch", self._prepare)
+        graph.add_node("legacy", self._prepare)
+        graph.add_node("team_plan", self._team_plan)
+        graph.add_node("plan_trip", self._plan_trip)
+        graph.add_node("team_review", self._team_review)
+        graph.add_node("finalize", self._finalize)
         graph.add_node("finish", self._finish)
+
         graph.add_edge(START, "understand")
         graph.add_conditional_edges("understand", lambda state: state["route"], {"dispatch": "dispatch", "legacy": "legacy"})
-        graph.add_edge("dispatch", "finish")
-        graph.add_edge("legacy", "finish")
+        for node in ("dispatch", "legacy"):
+            graph.add_conditional_edges(node, lambda state: state["next_step"], {"team_plan": "team_plan", "finish": "finish"})
+        graph.add_conditional_edges("team_plan", lambda state: state["next_step"], {"plan_trip": "plan_trip", "finish": "finish"})
+        graph.add_conditional_edges(
+            "plan_trip",
+            lambda state: state["next_step"],
+            {"team_review": "team_review", "finalize": "finalize", "finish": "finish"},
+        )
+        graph.add_conditional_edges(
+            "team_review",
+            lambda state: state["next_step"],
+            {"plan_trip": "plan_trip", "team_review": "team_review", "finalize": "finalize"},
+        )
+        graph.add_edge("finalize", "finish")
         graph.add_edge("finish", END)
         self.app = graph.compile(checkpointer=self.saver)
 
@@ -128,10 +147,58 @@ class CopilotGraph:
         self.turns[session_id] = {"turn": turn, "plan": plan}
         return {"route": "dispatch" if plan is not None else "legacy"}
 
-    def _respond(self, state: TurnState, config) -> TurnState:
+    def _prepare(self, state: TurnState, config) -> TurnState:
         session_id = self._id(config)
+        session = self.live[session_id]
         current = self.turns[session_id]
-        current["reply"] = self.live[session_id].respond(current["plan"], state["message"], current["turn"])
+        ctx = session.prepare_turn(current["plan"], state["message"], current["turn"])
+        current["ctx"] = ctx
+        if ctx.get("reply") is not None:
+            current["reply"] = ctx["reply"]
+            return {"next_step": "finish"}
+        return {"next_step": "team_plan"}
+
+    def _team_plan(self, state: TurnState, config) -> TurnState:
+        session_id = self._id(config)
+        session = self.live[session_id]
+        current = self.turns[session_id]
+        ctx = current["ctx"]
+        session.run_team_plan(ctx)
+        if ctx.get("reply") is not None:
+            current["reply"] = ctx["reply"]
+            return {"next_step": "finish"}
+        return {"next_step": "plan_trip"}
+
+    def _plan_trip(self, state: TurnState, config) -> TurnState:
+        session_id = self._id(config)
+        session = self.live[session_id]
+        current = self.turns[session_id]
+        ctx = current["ctx"]
+        session.run_plan_trip(ctx)
+        if ctx.get("reply") is not None:
+            current["reply"] = ctx["reply"]
+            return {"next_step": "finish"}
+        return {"next_step": "team_review" if session.needs_team_review(ctx) else "finalize"}
+
+    def _team_review(self, state: TurnState, config) -> TurnState:
+        session_id = self._id(config)
+        session = self.live[session_id]
+        current = self.turns[session_id]
+        ctx = current["ctx"]
+        session.run_team_review(ctx)
+        if ctx.get("review_trial") is not None:
+            return {"next_step": "plan_trip"}
+        if session.needs_team_review(ctx):
+            return {"next_step": "team_review"}
+        return {"next_step": "finalize"}
+
+    def _finalize(self, state: TurnState, config) -> TurnState:
+        session_id = self._id(config)
+        session = self.live[session_id]
+        current = self.turns[session_id]
+        ctx = current["ctx"]
+        session.run_finalize(ctx)
+        current["reply"] = ctx["reply"]
         return {}
 
     def _finish(self, state: TurnState, config) -> TurnState:

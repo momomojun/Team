@@ -35,6 +35,11 @@ def main() -> None:
     serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8765)))
     stats = sub.add_parser("stats")
     stats.add_argument("--days", type=int, default=7)
+    slo_cmd = sub.add_parser("slo", help="检查最近运行日志或远端 /stats 是否触及 SLO 告警阈值")
+    slo_cmd.add_argument("--days", type=int, default=7)
+    slo_cmd.add_argument("--url", help="Copilot 服务基地址（例如 https://momomojun--nps-copilot-web.us-east.modal.run），不填读本机日志")
+    slo_cmd.add_argument("--json", action="store_true")
+    slo_cmd.add_argument("--fail-on-breach", action="store_true", help="触及红线时以退出码 2 退出")
     fb = sub.add_parser("feedback", help="查看用户反馈汇总，或把补好期望的评测草稿追加进评测集")
     fb.add_argument("--days", type=int, default=7)
     fb.add_argument("--promote", help="已补好期望的 JSON / JSONL 草稿文件路径")
@@ -124,6 +129,28 @@ def main() -> None:
         from .monitor import report
 
         print(report(args.days))
+        return
+    if args.command == "slo":
+        import urllib.request
+
+        from . import feedback, monitor
+
+        if args.url:
+            headers = {"X-Copilot-Token": os.environ["COPILOT_TOKEN"]} if os.environ.get("COPILOT_TOKEN") else {}
+            req = urllib.request.Request(f"{args.url.rstrip('/')}/stats?days={args.days}", headers=headers)
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            slo = payload.get("slo") or monitor.check_slo([], [])
+        else:
+            slo = monitor.check_slo(monitor.load(args.days), feedback.load(args.days))
+        if args.json:
+            print(json.dumps(slo, ensure_ascii=False, indent=1))
+        else:
+            print(f"SLO status={slo['status']} turns={slo['turns']} breaches={len(slo['breaches'])}")
+            for b in slo["breaches"]:
+                print(f"  - {b['label']} ({b['metric']}): {b['value']} > {b['threshold']}")
+        if args.fail_on_breach and slo["status"] == "alert":
+            sys.exit(2)
         return
     if args.command == "feedback":
         from pathlib import Path

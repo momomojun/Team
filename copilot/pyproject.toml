@@ -16,8 +16,8 @@ rag = ["psycopg[binary]>=3.2"]
 # 评测记到 MLflow、向量检索对照实验（可选，只在本机跑）
 experiments = ["mlflow>=3.0", "chromadb>=1.0"]
 tts = ["kokoro-onnx>=0.6", "onnxruntime>=1.20", "misaki[zh]>=0.9.4", "soundfile>=0.13"]
-# httpx：FastAPI 的 TestClient 要它，没装时接口测试（test_guard、test_feedback）会被跳过（12-04 发现一条早就过时的测试一直没跑）
-dev = ["pytest>=8", "jsonschema>=4.21", "ruff>=0.6", "httpx>=0.27"]
+# httpx / langgraph：FastAPI TestClient 与 LangGraph 流程图测试要它们，装进 dev 让 CI 不跳过
+dev = ["pytest>=8", "jsonschema>=4.21", "ruff>=0.6", "httpx>=0.27", "langgraph>=1.0", "langgraph-checkpoint-sqlite>=2.0"]
 
 [build-system]
 requires = ["setuptools>=68"]

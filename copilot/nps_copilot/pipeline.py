@@ -159,12 +159,155 @@ class Session:
 
     def respond(self, plan: dispatcher_module.Dispatch | None, message: str, turn: dict) -> Reply:
         """按调度员给的几件事做；没有就走原来按规则的流程"""
+        ctx = self.prepare_turn(plan, message, turn)
+        if ctx.get("reply") is None:
+            self.run_team_plan(ctx)
+        if ctx.get("reply") is None:
+            self.run_plan_trip(ctx)
+            while self.needs_team_review(ctx):
+                self.run_team_review(ctx)
+                if ctx.get("review_trial") is not None:
+                    self.run_plan_trip(ctx)
+        if ctx.get("reply") is None:
+            self.run_finalize(ctx)
+        return ctx["reply"]
+
+    def prepare_turn(self, plan: dispatcher_module.Dispatch | None, message: str, turn: dict) -> dict:
+        """理解与编辑阶段（dispatch / legacy 节点）：若直接追问或出错则返回 reply，否则产出待规划上下文"""
         trace = turn["trace"]
-        reply = self._run(plan, message, trace) if plan is not None else None
-        if reply is None:
+        ctx = self._prepare_dispatch(plan, message, trace) if plan is not None else None
+        if ctx is None:
             trace["route"] = "legacy"
-            reply = self._legacy(message, trace)
-        return reply
+            ctx = self._prepare_legacy(message, trace)
+        return ctx
+
+    def run_team_plan(self, ctx: dict) -> None:
+        """规划 agent 阶段（team_plan 节点）：摘软要求并合入单天轻松设置；若条件未变则直接收尾"""
+        if ctx.get("reply") is not None:
+            return
+        trace = ctx["trace"]
+        message = ctx["message"]
+        zh = ctx["zh"]
+        effective = self._team(ctx["request"], message, trace)
+        if not ctx.get("legacy_mode"):
+            day_note = self._lighten_day(message, effective, zh, trace)
+            if day_note:
+                ctx["notes"].append(day_note)
+            effective = self._with_day_caps(effective)
+        ctx["effective"] = effective
+        if self.last_request is not None and same_request(self.last_request, effective):
+            trace["unchanged"] = True
+            if ctx.get("legacy_mode"):
+                if is_ack(message) or not qa.is_question(message):
+                    said = unchanged_reply(message, zh)
+                else:
+                    said, trace["qa"] = self._ask(message, effective["parks"], effective, self.last_result, zh)
+                ctx["reply"] = Reply("planned", "\n".join([*ctx["head"], said]), None, effective, self.last_result, trace)
+            else:
+                answers = self._answers(ctx["asks"], self.last_result, zh, trace, message)
+                body = [*ctx["notes"], *answers] or [unchanged_reply(message, zh)]
+                ctx["reply"] = Reply("planned", "\n".join([*ctx["head"], *body]), None, effective, self.last_result, trace)
+
+    def run_plan_trip(self, ctx: dict) -> None:
+        """确定性行程引擎阶段（plan_trip 节点）：首次规划或执行审查 agent 调整后的重排"""
+        if ctx.get("reply") is not None:
+            return
+        trace = ctx["trace"]
+        if ctx.get("review_trial") is not None:
+            trial = ctx.pop("review_trial")
+            outcome = ctx.get("outcome")
+            plan = getattr(self, "team_plan", None)
+            if outcome is not None and plan is not None:
+                try:
+                    team.apply_review_candidate(plan, outcome, trial, lambda r: plan_trip(r, self.reference_date))
+                    ctx["effective"], ctx["result"], ctx["call"] = outcome.request, outcome.result, outcome.call
+                except team.TeamError as error:
+                    trace["team_error"] = str(error)
+                    ctx["review_stop"] = True
+            return
+
+        effective = ctx["effective"]
+        trace["request"] = effective
+        ctx["changes"] = writer_module.describe_changes(self.last_request, effective, ctx["zh"]) if self.last_request else []
+        ctx["user_request"] = effective
+        self._emit("plan", conditions=self._conditions_summary(effective))
+        try:
+            call = plan_trip(effective, self.reference_date, on_step=self._emit)
+        except PlanError as error:
+            trace["plan_error"] = {"message": str(error), "issues": error.issues}
+            text = "这些条件排不出行程：" + "；".join(issue["message"] for issue in error.issues) if error.issues else str(error)
+            ctx["reply"] = Reply("error", "\n".join([*ctx["head"], text]), None, effective, None, trace)
+            return
+        ctx["call"] = call
+        ctx["result"] = call.result
+        plan = getattr(self, "team_plan", None) if team.enabled() else None
+        if plan is not None and (plan.wishes or plan.unknown):
+            try:
+                outcome = team.start_negotiation(plan, effective, call, lambda r: plan_trip(r, self.reference_date))
+                ctx["outcome"] = outcome
+                ctx["effective"], ctx["result"], ctx["call"] = outcome.request, outcome.result, outcome.call
+            except team.TeamError as error:
+                trace["team_error"] = str(error)
+
+    def needs_team_review(self, ctx: dict) -> bool:
+        """是否需要由审查 agent 继续商量（最多 MAX_ROUNDS 轮）"""
+        if ctx.get("reply") is not None or ctx.get("review_stop") or not team.enabled():
+            return False
+        outcome = ctx.get("outcome")
+        plan = getattr(self, "team_plan", None)
+        if outcome is None or plan is None or not plan.wishes:
+            return False
+        return ctx.get("review_round", 0) < team.MAX_ROUNDS and bool(team.open_missed(outcome))
+
+    def run_team_review(self, ctx: dict) -> None:
+        """审查 agent 阶段（team_review 节点）：执行一轮审查并给出下一轮待重排请求"""
+        ctx["review_round"] = ctx.get("review_round", 0) + 1
+        outcome = ctx.get("outcome")
+        plan = getattr(self, "team_plan", None)
+        if outcome is None or plan is None:
+            ctx["review_stop"] = True
+            ctx["review_trial"] = None
+            return
+        try:
+            trial, stop = team.propose_review_round(self.provider, plan, outcome, lambda r: plan_trip(r, self.reference_date))
+            ctx["review_trial"] = trial
+            ctx["review_stop"] = stop
+        except team.TeamError as error:
+            ctx["trace"]["team_error"] = str(error)
+            ctx["review_trial"] = None
+            ctx["review_stop"] = True
+
+    def run_finalize(self, ctx: dict) -> None:
+        """收尾阶段（finalize 节点）：取舍说明 + Critic + Writer + 回答问题"""
+        if ctx.get("reply") is not None:
+            return
+        trace = ctx["trace"]
+        zh = ctx["zh"]
+        request = ctx["effective"]
+        result = ctx["result"]
+        call = ctx["call"]
+        team_lines: list[str] = []
+        outcome = ctx.get("outcome")
+        plan = getattr(self, "team_plan", None)
+        if outcome is not None and plan is not None:
+            try:
+                team.finish_negotiation(outcome, ctx["user_request"], lambda r: plan_trip(r, self.reference_date))
+                team_lines = team.tradeoffs(outcome, plan.wishes, plan.unknown, zh)
+                trace["team"] = {**outcome.trace, "final": [item["ok"] for item in outcome.status], "given_up": sorted(outcome.given_up)}
+            except team.TeamError as error:
+                trace["team_error"] = str(error)
+        reply = self._finish_plan(request, result, call, ctx["user_request"], ctx["changes"], ctx["head"], zh, trace, team_lines)
+        if reply.status == "planned":
+            if ctx.get("legacy_mode"):
+                if ctx.get("had_plan") and trace.get("changes") and qa.is_question(ctx["message"]):
+                    said, trace["qa"] = self._ask(ctx["message"], request["parks"], request, reply.result, zh)
+                    if trace["qa"].get("answer") == "model":
+                        reply.text += "\n" + said
+            else:
+                answers = self._answers(ctx["asks"], reply.result, zh, trace, ctx["message"])
+                notes = ctx["notes"]
+                reply.text = "\n".join([*notes, reply.text, *answers]) if notes else "\n".join([reply.text, *answers])
+        ctx["reply"] = reply
 
     def finish(self, reply: Reply, turn: dict) -> Reply:
         """记下对话、写日志"""
@@ -201,7 +344,7 @@ class Session:
         return session
 
     # ---------- 调度员给的几件事 ----------
-    def _run(self, plan: dispatcher_module.Dispatch, message: str, trace: dict) -> Reply:
+    def _prepare_dispatch(self, plan: dispatcher_module.Dispatch, message: str, trace: dict) -> dict | None:
         zh = self.zh
         head: list[str] = []
         if (plan.has("new_trip") and not RESTART.search(message) and SWAP.search(message)
@@ -262,7 +405,7 @@ class Session:
                 if answers:
                     turn.question = self._offer_parks("\n".join(answers), turn.question, zh)
                 text = "\n".join([*head, *answers, turn.question["text"]] if turn.question else [*head, *answers])
-                return Reply("needs_input", text, turn.question, None, None, trace)
+                return {"reply": Reply("needs_input", text, turn.question, None, None, trace)}
             request = turn.request
         elif self.last_request is None:
             # 还没排出行程、这句也没给条件：先回答、闲聊，再接着上一次的追问
@@ -273,7 +416,7 @@ class Session:
                 answers.append(unchanged_reply(message, zh))
             question = self.last_question
             text = "\n".join([*head, *answers, *([question["text"]] if question else [])])
-            return Reply("needs_input", text, question, None, None, trace)
+            return {"reply": Reply("needs_input", text, question, None, None, trace)}
         else:
             request = {key: value for key, value in self.last_request.items() if key not in ("include", "exclude", "lodging")}
         self._trace_note = None
@@ -281,22 +424,8 @@ class Session:
         if self._trace_note:
             trace["pronoun"] = self._trace_note
         trace["edits"] = {"include": self.include, "exclude": self.exclude, "nights": self.nights}
-        effective = self._team(self._with_edits(request), message, trace)
-        day_note = self._lighten_day(message, effective, zh, trace)
-        if day_note:
-            notes.append(day_note)
-        effective = self._with_day_caps(effective)
-        if self.last_request is not None and same_request(self.last_request, effective):
-            trace["unchanged"] = True
-            answers = self._answers(asks, self.last_result, zh, trace, message)
-            body = [*notes, *answers] or [unchanged_reply(message, zh)]
-            return Reply("planned", "\n".join([*head, *body]), None, effective, self.last_result, trace)
-        reply = self._plan(effective, head, zh, trace)
-        if reply.status != "planned":
-            return reply
-        answers = self._answers(asks, reply.result, zh, trace, message)
-        reply.text = "\n".join([*notes, reply.text, *answers]) if notes else "\n".join([reply.text, *answers])
-        return reply
+        return {"request": self._with_edits(request), "head": head, "notes": notes, "asks": asks,
+                "zh": zh, "message": message, "trace": trace, "legacy_mode": False}
 
     def _apply_edits(self, edits: list, request: dict, zh: bool, message: str = "") -> list[str]:
         """加减景点、指定住处：名字在这几座公园的资料里对成 id；对不上的说一声，不瞎做"""
@@ -468,29 +597,8 @@ class Session:
         return (bool(self.intake.pending or self.intake.asked) and len(text) <= QUICK_ANSWER_CHARS
                 and not qa.is_question(text) and QUICK_ANSWER.fullmatch(text) is not None)
 
-    # ---------- 排行程（两条路共用） ----------
-    def _plan(self, request: dict, head: list[str], zh: bool, trace: dict) -> Reply:
-        trace["request"] = request
-        changes = writer_module.describe_changes(self.last_request, request, zh) if self.last_request else []
-        user_request = request
-        self._emit("plan", conditions=self._conditions_summary(request))
-        try:
-            call = plan_trip(request, self.reference_date, on_step=self._emit)
-        except PlanError as error:
-            trace["plan_error"] = {"message": str(error), "issues": error.issues}
-            text = "这些条件排不出行程：" + "；".join(issue["message"] for issue in error.issues) if error.issues else str(error)
-            return Reply("error", "\n".join([*head, text]), None, request, None, trace)
-        result = call.result
-        team_lines: list[str] = []
-        plan = getattr(self, "team_plan", None) if team.enabled() else None
-        if plan is not None and (plan.wishes or plan.unknown):
-            try:
-                outcome = team.negotiate(self.provider, plan, request, call, lambda r: plan_trip(r, self.reference_date))
-                request, result, call = outcome.request, outcome.result, outcome.call
-                team_lines = team.tradeoffs(outcome, plan.wishes, plan.unknown, zh)
-                trace["team"] = {**outcome.trace, "final": [item["ok"] for item in outcome.status], "given_up": sorted(outcome.given_up)}
-            except team.TeamError as error:
-                trace["team_error"] = str(error)
+    def _finish_plan(self, request: dict, result: dict, call, user_request: dict, changes: list, head: list[str],
+                     zh: bool, trace: dict, team_lines: list[str]) -> Reply:
         review = critique(request, result)
         if team_lines or trace.get("team"):
             review.revision = None  # 审查 agent 已经商量过节奏，Critic 不再自己改
@@ -541,7 +649,7 @@ class Session:
         return Reply("planned", "\n".join([*lines, text]), None, request, result, trace)
 
     # ---------- 原来按规则的流程（调度员关掉、出错，或者只是回答追问时） ----------
-    def _legacy(self, message: str, trace: dict) -> Reply:
+    def _prepare_legacy(self, message: str, trace: dict) -> dict:
         restarted = bool(RESTART.search(message)) and self.turn > 1
         if restarted:
             # “帮我安排一个新的行程”：前面说过的条件全部清掉，从头问（这句话里有新条件的照样读）
@@ -564,25 +672,9 @@ class Session:
                     head.append(said)
                     turn.question = self._offer_parks(said, turn.question, zh)
             text = "\n".join([*head, turn.question["text"]]) if turn.question else "\n".join(head)
-            return Reply("needs_input", text, turn.question, None, None, trace)
-        request = self._team(self._with_edits(turn.request), message, trace)
-        if self.last_request is not None and same_request(self.last_request, request):
-            # 条件没变：是提问就在网站资料里查着回答，“好的”、闲聊就简短回一句；都不把同一个行程再印一遍
-            trace["unchanged"] = True
-            if is_ack(message) or not qa.is_question(message):
-                said = unchanged_reply(message, zh)
-            else:
-                said, trace["qa"] = self._ask(message, request["parks"], request, self.last_result, zh)
-            text = "\n".join([*turn.notices, said])
-            return Reply("planned", text, None, request, self.last_result, trace)
-        had_plan = self.last_request is not None
-        reply = self._plan(request, list(turn.notices), zh, trace)
-        if reply.status == "planned" and had_plan and trace.get("changes") and qa.is_question(message):
-            # 一句话里既改了条件又在问：先给新行程，再回答查得到的那部分；查不到就不多说
-            said, trace["qa"] = self._ask(message, request["parks"], request, reply.result, zh)
-            if trace["qa"].get("answer") == "model":
-                reply.text += "\n" + said
-        return reply
+            return {"reply": Reply("needs_input", text, turn.question, None, None, trace)}
+        return {"request": self._with_edits(turn.request), "head": list(turn.notices), "notes": [], "asks": [],
+                "zh": zh, "message": message, "trace": trace, "legacy_mode": True, "had_plan": self.last_request is not None}
 
     def _offer_parks(self, said: str, question: dict | None, zh: bool) -> dict | None:
         """刚回答里推荐了几座公园、接着要问“想去哪座”：把推荐的列成选项，点一下就行（11-23 仓库主人：推荐完了还要自己再打一遍名字）"""
