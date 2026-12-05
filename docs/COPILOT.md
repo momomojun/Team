@@ -241,7 +241,7 @@ flowchart LR
   - `retry`：出错以后点了“再试一次”；`client_error`：网页这边连不上、出错、被限流；
   - `abandoned`：追问了、30 分钟没再回（不另外存，后台按日志算；回答问题的那一轮不算，答完 Copilot 习惯再问一句“打算什么时候去”）。
 - **怎么对上那一轮**：回复里多了 `turn`（第几轮），反馈带着会话号和第几轮。网站 `/api/copilot/feedback` 转给 Copilot 的 `POST /feedback`（`copilot/nps_copilot/feedback.py`），写进运行日志旁边的 `runs/feedback/<日期>.jsonl`（Modal 上在 Volume 里）。只存原话、回复的开头（1500 字以内）、原因和那一句。按来源限流：每分钟 30 条、每天 500 条（`COPILOT_RATE_FEEDBACK_MINUTE`、`COPILOT_RATE_FEEDBACK_DAY`）。
-- **后台“用户反馈”**（`/stats` 的 `feedback`，`src/components/admin/feedback-panel.tsx`）：按版本的轮数、👍 👎、点踩比例、点踩的原因、各种信号的次数；新版本上线以后点踩、纠正变多，就是该回滚的信号（和下面的监控指标一起看）。最近 40 条：这一趟前面说过的话、回复的开头、哪里不对。每条有“复制成评测题草稿”：和 `eval/cases/live-v1.jsonl` 一样的格式，这一趟说过的话一句一轮，最后一轮的期望写着 TODO。粘进 `eval/cases/` 的新文件，按 GUIDE.md 的“加评测样例”先写好期望、提交，再第一次跑。
+- **后台“用户反馈”**（`/stats` 的 `feedback`，`src/components/admin/feedback-panel.tsx`）：按版本的轮数、👍 👎、点踩比例、点踩的原因、各种信号的次数；新版本上线以后点踩、纠正变多，就是该回滚的信号（和下面的监控指标一起看）。最近 40 条：这一趟前面说过的话、回复的开头、哪里不对。每条有“复制成评测题草稿”：和 `eval/cases/live-v1.jsonl` 一样的格式，这一趟说过的话一句一轮，最后一轮的期望写着 TODO。粘进 `eval/cases/` 的新文件或用 `python -m nps_copilot feedback --promote <draft.json>` 校验并合入 `copilot/eval/cases/feedback-v1.jsonl`（未删 TODO 会拒绝写入），并在 `tests/test_feedback.py` 作为 CI 门禁运行；如需线上模型回放也可按 GUIDE.md 录音。
 - 旧版本的 Copilot（0.7.3 以前）回复里没有 `turn`，网站就不显示 👍 👎。
 
 ## 监控指标

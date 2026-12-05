@@ -4,36 +4,35 @@
 
 **English summary.** This repository (`momomojun/Team`) is the CSYE 7374 (LLMOps, Fall 2026) team project of Jun Zhai, Tianyue Chen and Huiling Fu. It builds on **NPS Guide**, a Chinese-language U.S. national park trip planner that Jun Zhai built before the course (copied from `momomojun/NPS-guide` at commit `4590c45`, without history). The course work adds **NPS Guide Copilot**, an LLM layer that understands trip requests, answers questions from the site's own data and explains plans while the deterministic engine does the planning, plus the LLMOps pipeline around it. As of 2026-11-23: the site covers all 64 U.S. national parks (987 sights) and is live on Vercel; the Copilot runs on Modal (staging and production) behind the trip page's chat box, with a dispatcher, a search agent for questions, and a planning agent plus review agent that negotiate soft wishes with the engine (on by default; soft-wish eval: dispatcher 7/30, multi-agent 27–29/30; 20 control cases with nothing invented); free cloud models first with fallbacks, local Qwen3.5 35B-A3B as the last resort; ten replay eval gates on every PR; data, prompt and code versions on every answer; tag-driven releases up to `copilot-v0.7.0`. Every requirement and promise, with what's still open, is tracked in [GOALS.md](GOALS.md). Next: the Dec 10 demo, the final report and weekly scrums.
 
-## 现状（2026-11-23）
+## 现状（2026-12-04）
 
 | 部分 | 状态 |
 |---|---|
-| 网站 NPS Guide | 能用：美国 64 座国家公园（63 页）、加拿大 3 座、4 处园外名胜，987 个景点、364 条徒步路线；英文版、同行适合度、时区、营业季节、季节性山路、NPS 道路事件、安全页、活动页。11-20 到 11-22 照着 Wabunka 整站改版。部署在 Vercel（https://team-peach-five.vercel.app ），登录以后行程和对话存进 Neon |
-| Copilot | 调度员（模型决定改条件、提问、加减景点、换住处）→ Intake（模型摘片段、代码算）→ `plan_trip`（确定的行程引擎）→ Critic → Writer；回答问题有 search agent（模型自己选 9 种查询工具，评测 39/44，找一次就答 19/44；11-23 线上打开）和按意思找资料（Gemini 嵌入 + Neon pgvector）；**多 agent 排行程**（规划 agent 摘软要求、代码核对、翻成引擎的 18 种旋钮，审查 agent 最多 3 轮商量，11-22 起默认打开）。模型：Gemini 3.5 Flash Lite → Nemotron 3.5 Super → Qwen3.8 27B → DeepSeek Flash（付费备用）→ 本机 Qwen3.5 35B-A3B |
+| 网站 NPS Guide | 能用：美国 64 座国家公园（63 页）、加拿大 3 座、4 处园外名胜，987 个景点、364 条徒步路线；英文版、同行适合度、时区、营业季节、季节性山路、NPS 道路事件、安全页（`/safety`）、活动页。11-20 到 12-02 完成 Wabunka 整站与行程页深色改版，修复地图配色与滚动卡顿。部署在 Vercel（https://team-peach-five.vercel.app ），登录以后行程和对话存进 Neon |
+| Copilot | 调度员 → Intake → `plan_trip` → Critic → Writer；回答问题有 Search Agent（9 种查询工具，评测 39/44；11-23 线上默认打开）和按意思找资料（Gemini 嵌入 + Neon pgvector）；**多 agent 排行程**（规划 agent + 审查 agent 最多 3 轮商量，11-22 起默认打开）；**用户反馈飞轮**（12-04，👍/👎、隐式纠错/编辑/放弃信号、评测草稿导出与 `feedback-v1.jsonl` 门禁）。模型链：Gemini 3.5 Flash Lite → Nemotron 3.5 Super → Qwen3.8 27B → DeepSeek Flash（付费备用）→ 本机 Qwen3.5 35B-A3B |
 | 线上部署 | Modal 上两个环境：staging（合进 main 自动部署，配 Vercel Preview）、正式（发版才部署，配 Vercel Production）；口令 + 限流；正式环境 https://momomojun--nps-copilot-web.us-east.modal.run |
-| CI/CD | PR 上 3 项必需检查（网站、Copilot 测试 + 十一组回放门禁、镜像冒烟），成绩表贴到 PR；`copilot-v*` tag 发版到 GHCR、建 Release、部署 Modal 正式环境。已发到 [`copilot-v0.7.0`](https://github.com/momomojun/Team/releases/tag/copilot-v0.7.0)（11-23）；提示词回滚、换镜像回滚都演示过 |
-| 版本和追溯 | 每个回答记下代码版本、提示词版本（hash）、数据版本（网站数据、资料、各地叫法的 sha256）和提交号；镜像 tag 带这三样 |
-| 评测 | 十一组回放门禁（单句 25/25、held-out v1 37/40、held-out v2 70/70、各地叫法 17/17、多轮对话 20/20 · 15/15 · 1/2、读公告、找资料、search agent、真实说法 20/20（回放 Gemini 录的回答））；软要求 soft-v1 30 题、对照题 soft-v2 20 题；行程引擎对照 73 条真实行程、110 条按论文方法打分；回归注入、漂移、故障、混沌测试、LLM 打分；四个模型的全套对照。网站 236 个测试、Copilot 535 个测试。成绩在 [RESULTS.md](../copilot/eval/RESULTS.md)，后台的“测试和评测”页（`/zh-Hans/admin/evals`）画成对比 |
-| 实时数据 | 每晚读 NPS 公告（模型提取关闭）、NPS 道路事件，发到 `data/alerts-live`；两周内出发的行程网站和 Copilot 都不排关了的景点；新的关闭由模型提议、人来批 |
-| 监控 | 后台 `/zh-Hans/admin`（英文 `/en/admin`）：技术栈、五张架构图、对话和排行程比例、每个模型的调用和花费、计费总账、每晚读公告、最近几轮 |
+| CI/CD | PR 上 3 项必需检查（网站、Copilot 测试 + 十一组回放门禁 + 反馈回归门禁、镜像冒烟），成绩表贴到 PR；`copilot-v*` tag 发版到 GHCR、建 Release、部署 Modal 正式环境。已发到 [`copilot-v0.7.4`](https://github.com/momomojun/Team/releases/tag/copilot-v0.7.4)（12-04）；提示词回滚、换镜像回滚都演示过 |
+| 版本和追溯 | 每个回答记下代码版本、提示词版本（hash）、数据版本（网站数据、资料、各地叫法的 sha256）和提交号；镜像 tag 带这三样，Pydantic 启动校验数据快照 |
+| 评测 | 十一组回放门禁 + `feedback-v1.jsonl` 反馈回归测试；软要求 `soft-v1` 30 题、对照题 `soft-v2` 20 题；行程引擎对照 73 条真实行程、110 条按论文方法打分；回归注入（9/9 拦截）、漂移、故障、混沌测试、LLM 打分；四个模型与规划 A/B/C 全套对照。成绩在 [RESULTS.md](../copilot/eval/RESULTS.md)，后台 `/zh-Hans/admin/evals` 画成对比 |
+| 实时数据 | 每晚读 NPS 公告（模型提取关闭）、NPS 道路事件（WZDx），发到 `data/alerts-live`；两周内出发的行程网站和 Copilot 都不排关了的景点；新的关闭由模型提议到单条滚动 Issue、人来批 |
+| 监控 | 后台 `/zh-Hans/admin`（英文 `/en/admin`）：技术栈、五张架构图（含轮数/超时/限流边界）、对话和排行程比例、每个模型的调用和花费、计费总账、每晚读公告、最近几轮、用户反馈面板 |
 | 仓库 | `main` 受保护（必须走 PR、3 项检查通过）；协作者 JadenChen10（Tianyue Chen）、huilingfu95-source（Huiling Fu） |
+| 演示与决策文档 | 计划书演进对照表：[ADR.md](ADR.md)；12 月 10 日演示剧本与报告提纲：[DEMO.md](DEMO.md)；每周周报：[scrum/](scrum/) |
 | 目标清单 | 所有要求和承诺做到哪、还差什么：[GOALS.md](GOALS.md) |
 
 ## 等仓库主人决定的事
 
-- **计划书交了没有**（A6）：大纲写 10 月 29 日那周交。
-- **组员分工**（A9）：Huiling 做了账号和云端保存（#88）；Tianyue 提了“危险”模块的想法，还没有提交。期末报告要写谁做了什么。
+- **计划书提交状态确认**（A6）：架构演进对照表已写入 [ADR.md](ADR.md)。
 - **软要求剩下的几题要不要再修**：S21“两晚都看日落”本来做不到；S22“南北缘都要去”4B 和 Gemini 没说北缘没收录；S03“只住一家”4B 没做到。修了也不算新成绩。
 
 ## 下一步
 
-所有要求和承诺的完成情况、还没完成的完整清单见 [GOALS.md](GOALS.md)；这里只写接下来按什么顺序做（课程时间：11 月 5 日起每周 scrum，12 月 10 日项目演示）。
+所有要求和承诺的完成情况、还没完成的完整清单见 [GOALS.md](GOALS.md)；这里只写接下来按什么顺序做（距离 12 月 10 日项目演示只剩 6 天）。
 
-1. ~~**确认 copilot-v0.7.0 上线、打开 search agent**~~（11-23 做完）：正式环境 `/health` 报 copilot/0.7.0；仓库主人在 Modal 正式环境的 Secret `nps-copilot` 加了 `COPILOT_QA_AGENT=1`，同一句“我想去沙漠玩，有什么国家公园推荐”打开前走“找一次就答”，打开后走 search agent（2 步，调了按季节比公园）。
-2. **演示和期末报告**（A8，12-10）：演示脚本（一句话排行程 → 软要求和取舍说明 → 提问 → 后台和测试页 → 发版和回滚）、期末报告和展示。材料：RESULTS.md 的成绩、GOALS 里“定了不做”的理由、后台的架构图和测试页。
-3. **每周 scrum**（A7）：`npm run scrum` 生成草稿，下周计划、卡住的自己填。
-4. **可选**：路线动画导出成短视频（O53，演示可以用）；Docker 一键启动换成 35B 以后找一台装了 Docker 的电脑试一次。
-5. 网站这边的待办：[archive/audit/2026-10-16/_followups.md](archive/audit/2026-10-16/_followups.md)；机票按灵活日期找最便宜、租车平台对比、手机信号覆盖、日文韩文版（GOALS 的 W1、W2、W8、W10）。
+1. ~~**确认 copilot-v0.7.4 上线、补齐 P0 文档与周报**~~（12-04 做完）：`copilot-v0.7.4` 已发版上线，11-05 至 12-03 五周周报已补齐到 `docs/scrum/`，[ADR.md](ADR.md) 与 [DEMO.md](DEMO.md) 已就绪，反馈回归门禁 `feedback-v1.jsonl` 已接入 `pytest`。
+2. **P1 核心加分项（12-05 – 12-08）**：跑一组 `COPILOT_STEP_MODELS` 模型路由成本-质量对照实验；给 `monitor.py` 补上 SLO 阈值自动告警检查；按需评估将 `team.py` 拆入 LangGraph 一级节点。
+3. **P2 EvalOps 与运维深化（演示前）**：12 月 8 日前后用线上 Gemini 重跑 `live-v1` 与新建 15–20 组未泄露盲测集；在 `copilot-staging.yml` 追加真实 LLM Canary 探针；在 `guard.py` 补入口安全护栏。
+4. **12 月 10 日演示与期末报告定稿**（A8）：按 [DEMO.md](DEMO.md) 三人合练 6 分钟演示（含 Modal 回滚），定稿期末报告。
 
 ## 课程和团队
 
@@ -42,7 +41,7 @@
   - 必须有简化的 CI/CD（自动测试、版本管理、部署）；
   - 先交 1–2 页的 proposal。
 - **计划书**：同一目录的 `Project_Proposal_NPS_Guide_Copilot.docx` 和 PDF。标题 *NPS Guide Copilot: An End-to-End LLMOps Pipeline for a Grounded Multi-Agent Assistant over Fast-Changing Data*；按老师模板 1–9 节写，第 3 节讲为什么是 LLMOps 问题（知识过时、悄悄变差、成本不透明；这个领域的错误可以用代码客观判定），第 4 节按生命周期列组件，第 8 节对应老师的 4 个学习目标。
-- **团队**（3 人）：Jun Zhai（GitHub momomojun，仓库主人）、Tianyue Chen（JadenChen10，chen.t2@northeastern.edu）、Huiling Fu（huilingfu95-source）。计划书第 2 节的第 3 人还是占位，要写上 Huiling Fu 和分工。
+- **团队**（3 人）：Jun Zhai（GitHub `momomojun`，仓库主人：Copilot/LLMOps 架构、Agent 编排、评测、CI/CD 与部署）、Tianyue Chen / Jaden（`JadenChen10`，chen.t2@northeastern.edu：网站与安全模块 `/safety` 需求、Scrum 协调与网页端展示）、Huiling Fu（`huilingfu95-source`：Neon 云端账户/向量库方案与数据验证展示）。详见 [ADR.md](ADR.md#二团队分工与实际产出对应-a9--p2)。
 - **仓库主人**：用中文交流，在美国，Next.js 开发者，去过 7 座国家公园；不熟悉 DevOps，解释部署、CI 这些要从头讲、多打比方。
 
 ## 做过的决定

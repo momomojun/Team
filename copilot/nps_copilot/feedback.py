@@ -177,3 +177,58 @@ def draft(event: dict, row: dict, history: list[str]) -> dict:
         "note": f"{day} 用户反馈（{label}）{('：' + event['note']) if event.get('note') else ''}",
         "turns": turns,
     }
+
+
+EXPECT_KEYS = (
+    "status", "say", "say_any", "not_say", "request", "parks_set",
+    "plan_has", "plan_lacks", "night", "fresh", "options_include", "options_min", "has_parks", "steps_has",
+)
+
+
+def validate_case(case: dict) -> list[str]:
+    """检查从反馈草稿导出的评测样例是否写全了期望、不含未处理的 TODO"""
+    problems: list[str] = []
+    if not isinstance(case.get("id"), str) or not case["id"].strip():
+        problems.append("缺少 id")
+    turns = case.get("turns")
+    if not isinstance(turns, list) or not turns:
+        problems.append("缺少 turns")
+        return problems
+    for index, turn in enumerate(turns, 1):
+        if not isinstance(turn, dict) or not isinstance(turn.get("user"), str) or not turn["user"].strip():
+            problems.append(f"第 {index} 轮缺少 user")
+        expect = turn.get("expect")
+        if not isinstance(expect, dict):
+            problems.append(f"第 {index} 轮缺少 expect")
+            continue
+        if "TODO" in expect:
+            problems.append(f"第 {index} 轮的 expect 还留着 TODO")
+        unknown = [key for key in expect if key not in EXPECT_KEYS]
+        if unknown:
+            problems.append(f"第 {index} 轮有不认识的期望字段：{', '.join(unknown)}")
+    last_expect = turns[-1].get("expect") if isinstance(turns[-1], dict) else None
+    if isinstance(last_expect, dict) and not any(key in EXPECT_KEYS for key in last_expect):
+        problems.append("最后一轮至少要写一项期望（status、say_any、parks_set……）")
+    return problems
+
+
+def promote(cases: list[dict], path: Path) -> int:
+    """把补好期望的反馈评测草稿追加到评测集文件（按 id 去重，有未删 TODO 直接报错）"""
+    for case in cases:
+        problems = validate_case(case)
+        if problems:
+            raise ValueError(f"{case.get('id') or '?'}: {'；'.join(problems)}")
+    existing: set[str] = set()
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                existing.add(json.loads(line)["id"])
+    added = [case for case in cases if case["id"] not in existing]
+    if not added:
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        for case in added:
+            handle.write(json.dumps(case, ensure_ascii=False) + "\n")
+    return len(added)
+

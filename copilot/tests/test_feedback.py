@@ -108,3 +108,71 @@ def test_feedback_endpoint_and_turn_in_replies(monkeypatch, tmp_path):
     assert client.post("/feedback", json={"session": session, "turn": 2, "rating": "great"}).status_code == 400
     saved = lines(next((tmp_path / "feedback").glob("*.jsonl")))
     assert [(item["turn"], item.get("signal") or item.get("rating")) for item in saved] == [(1, "corrected"), (2, "down")]
+
+
+def test_validate_and_promote_feedback_drafts(tmp_path):
+    now = dt.datetime(2026, 12, 4, 12, 0, tzinfo=dt.timezone.utc)
+    rows = [{"session": "s1", "turn": 1, "version": "copilot/0.7.4", "message": "6月去优胜美地4天", "status": "planned",
+             "at": "2026-12-04T10:00:00+00:00", "reference_date": "2026-12-04"}]
+    events = [{"at": "2026-12-04T10:02:00+00:00", "session": "s1", "turn": 1, "rating": "down", "reasons": ["bad_plan"]}]
+    draft = feedback.summary(rows, events, now=now)["recent"][0]["draft"]
+
+    # 未删除 TODO 的草稿不允许合入评测门禁
+    target = tmp_path / "feedback-v1.jsonl"
+    with pytest.raises(ValueError, match="TODO"):
+        feedback.promote([draft], target)
+
+    completed = {**draft, "turns": [{"user": "6月去优胜美地4天", "expect": {"status": "planned", "parks_set": ["yose"]}}]}
+    assert feedback.promote([completed], target) == 1
+    assert feedback.promote([completed], target) == 0  # 按 id 去重
+    promoted = lines(target)
+    assert len(promoted) == 1 and promoted[0]["id"] == draft["id"]
+
+
+def test_feedback_flywheel_regression_cases_pass_in_session(tmp_path):
+    """闭环门禁：由真实网页反馈/试跑问题沉淀的 feedback-v1.jsonl 在完整 Session + 真行程引擎上全部通过"""
+    import shutil
+    import sys
+
+    if shutil.which("node") is None:
+        pytest.skip("需要 Node 24")
+
+    from conftest import ROOT, extraction
+    eval_dir = ROOT / "copilot" / "eval"
+    if str(eval_dir) not in sys.path:
+        sys.path.insert(0, str(eval_dir))
+    import conversation  # noqa: E402
+    from nps_copilot.providers import ScriptedProvider  # noqa: E402
+
+    cases_path = eval_dir / "cases" / "feedback-v1.jsonl"
+    cases = {case["id"]: case for case in lines(cases_path)}
+    assert {"F20261202-day2-2", "F20261203-sunroad-1", "F20261204-correct-2"} <= set(cases)
+
+    # 1) 第二天轻松一点：不改整趟节奏
+    p1 = ScriptedProvider([
+        {"actions": [{"type": "conditions"}]},
+        extraction(parks=["优胜美地"], dates=["2027年6月10日"], duration="4天", origin="弗雷斯诺", preferences=["节奏适中"]),
+        {"actions": [{"type": "conditions"}]},
+        extraction(preferences=["轻松一点"]),
+    ])
+    r1 = conversation.run_case(cases["F20261202-day2-2"], p1)
+    assert r1["ok"], r1
+
+    # 2) Going-to-the-Sun Road 中的 Sun 不误判为星期天
+    p2 = ScriptedProvider([
+        {"actions": [{"type": "conditions"}]},
+        extraction(parks=["Glacier National Park"], dates=["July 2027"], duration="4 days", origin="Kalispell", preferences=["relaxed"]),
+    ])
+    r2 = conversation.run_case(cases["F20261203-sunroad-1"], p2)
+    assert r2["ok"], r2
+
+    # 3) 纠正信号触发 + 月份从 6 月改到 7 月
+    assert feedback.note_correction("s-correct", 1, "不对，我说的是 7 月", tmp_path)["signal"] == "corrected"
+    p3 = ScriptedProvider([
+        {"actions": [{"type": "conditions"}]},
+        extraction(parks=["优胜美地"], dates=["2027年6月1日"], duration="4天", origin="弗雷斯诺", preferences=["节奏适中"]),
+        {"actions": [{"type": "conditions"}]},
+        extraction(dates=["7 月"]),
+    ])
+    r3 = conversation.run_case(cases["F20261204-correct-2"], p3)
+    assert r3["ok"], r3
