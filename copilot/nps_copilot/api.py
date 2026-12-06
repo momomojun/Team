@@ -199,6 +199,25 @@ def reply_body(reply) -> dict:
             "steps": steps.steps(reply.trace or {}, zh), "turn": (reply.trace or {}).get("turn")}
 
 
+def _guard_blocked_reply(text: str, rule: str) -> dict:
+    zh = bool(re.search(r"[\u4e00-\u9fff]", text or ""))
+    msg = (
+        "检测到疑似提示词注入或越权指令，已由安全护栏拦截。请直接告诉我你想去的国家公园、出行日期、天数与出发机场。"
+        if zh
+        else "This request triggered our prompt-injection safety guardrail. Please share your national park destination, dates, trip length, and departure airport."
+    )
+    return {
+        "status": "needs_input",
+        "text": msg,
+        "question": {"kind": "parks", "text": msg, "options": []},
+        "request": None,
+        "result": None,
+        "steps": [],
+        "turn": None,
+        "guard_blocked": rule,
+    }
+
+
 @app.post("/sessions/{session_id}/messages")
 def send(session_id: str, body: Message, stream: bool = False):
     """stream=1：边做边报，一行一个 JSON（NDJSON）：{"type": "progress", "step": …} 若干行，最后一行 {"type": "reply", …}
@@ -206,6 +225,16 @@ def send(session_id: str, body: Message, stream: bool = False):
     session = find_session(session_id)
     if session is None:
         raise HTTPException(404, "没有这个会话")
+    if guard.injection_guard_enabled() and (rule := guard.detect_injection(body.text)):
+        monitor.log_guard_block(session_id, body.text, rule, VERSION)
+        blocked = _guard_blocked_reply(body.text, rule)
+        if not stream:
+            return blocked
+
+        def blocked_stream():
+            yield json.dumps({"type": "reply", **blocked}, ensure_ascii=False) + "\n"
+
+        return StreamingResponse(blocked_stream(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
     # 这句是在纠正上一轮（“不对，我说的是……”）：给上一轮记一条反馈（不影响这一轮怎么答）
     try:
         feedback.note_correction(session_id, session.turn, body.text)

@@ -31,6 +31,7 @@ interface VersionSummary {
   planned: number;
   needs_input: number;
   error: number;
+  guard_blocked?: number;
   median_latency_ms: number | null;
   p90_latency_ms: number | null;
   dropped_spans: number;
@@ -51,6 +52,7 @@ interface Day {
   planned: number;
   needs_input: number;
   error: number;
+  guard_blocked?: number;
   median_latency_ms: number | null;
   calls: number;
   call_errors: number;
@@ -76,6 +78,7 @@ interface Turn {
   tokens: number;
   dropped: number;
   writer_fallback: boolean;
+  guard_blocked?: string | null;
   /** 这一轮记了模型调用（10-19 以前的日志没记） */
   logged?: boolean;
   /** 回答问题时怎么找的资料（11-13 起）；这一轮没回答问题是 null，旧版本的服务没有这一项 */
@@ -167,6 +170,7 @@ interface AdminData {
       status: "ok" | "alert" | "insufficient_data";
       turns: number;
       min_turns?: number;
+      metrics?: { guard_blocked?: number };
       breaches: { metric: string; label: string; value: number; threshold: number }[];
       recommend_rollback: boolean;
     };
@@ -188,7 +192,7 @@ const STALE_DAYS = 3;
 const TEXT = {
   zh: {
     steps: { dispatch: "调度员", intake: "摘条件", qa: "回答问题", agent: "Search Agent", team_plan: "规划 Agent", team_review: "审查 Agent", writer: "写说明" } as Record<string, string>,
-    status: { planned: "排出行程", needs_input: "追问", error: "出错" } as Record<string, string>,
+    status: { planned: "排出行程", needs_input: "追问", error: "出错", blocked: "安全拦截" } as Record<string, string>,
     seconds: "秒",
     unknown: "不知道",
     locale: "zh-CN",
@@ -229,6 +233,7 @@ const TEXT = {
     sloOk: (turns: number) => `全部指标正常（${turns} 轮）`,
     sloInsufficient: (turns: number, min: number) => `样本暂少（${turns}/${min} 轮），持续观测中`,
     sloAlert: (n: number) => `触发 ${n} 项 SLO 告警（建议评估 Modal 回滚）`,
+    guardBlocked: (n: number) => `护栏拦截注入 ${n} 次`,
     sloMetrics: {
       error_rate: "请求/行程引擎报错率",
       call_error_rate: "模型 API 调用失败率",
@@ -332,7 +337,7 @@ const TEXT = {
   },
   en: {
     steps: { dispatch: "Dispatcher", intake: "Intake", qa: "Q&A", agent: "Search agent", team_plan: "Planning agent", team_review: "Review agent", writer: "Writer" } as Record<string, string>,
-    status: { planned: "Planned", needs_input: "Follow-up", error: "Error" } as Record<string, string>,
+    status: { planned: "Planned", needs_input: "Follow-up", error: "Error", blocked: "Blocked" } as Record<string, string>,
     seconds: "s",
     unknown: "unknown",
     locale: "en-US",
@@ -373,6 +378,7 @@ const TEXT = {
     sloOk: (turns: number) => `All SLOs healthy (${turns} turns)`,
     sloInsufficient: (turns: number, min: number) => `Insufficient sample (${turns}/${min} turns)`,
     sloAlert: (n: number) => `${n} SLO breach(es) — consider Modal rollback`,
+    guardBlocked: (n: number) => `${n} prompt injection(s) blocked`,
     sloMetrics: {
       error_rate: "Error / trip engine failure rate",
       call_error_rate: "Model API call failure rate",
@@ -865,6 +871,11 @@ export function AdminDashboard({ lang = "zh", locale = "zh-Hans" }: { lang?: Adm
                   ? t.sloOk(stats.slo.turns)
                   : t.sloInsufficient(stats.slo.turns, stats.slo.min_turns ?? 10)}
             </span>
+            {(stats.slo.metrics?.guard_blocked ?? 0) > 0 && (
+              <span className="text-[12px] text-ink-soft">
+                {t.guardBlocked(stats.slo.metrics?.guard_blocked ?? 0)}
+              </span>
+            )}
           </div>
           {stats.slo.breaches.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-[12px] text-clay-700">

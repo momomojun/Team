@@ -288,6 +288,7 @@ def summarize(rows: list[dict]) -> dict[str, dict]:
             "planned": statuses.count("planned"),
             "needs_input": statuses.count("needs_input"),
             "error": statuses.count("error"),
+            "guard_blocked": sum(1 for item in items if item.get("guard_blocked")),
             "median_latency_ms": statistics.median(latencies) if latencies else None,
             "p90_latency_ms": sorted(latencies)[int(len(latencies) * 0.9) - 1] if len(latencies) >= 10 else None,
             "dropped_spans": sum(len(trace.get("dropped_spans", [])) for trace in intake),
@@ -387,6 +388,7 @@ def recent(rows: list[dict], limit: int = 30) -> list[dict]:
             "tokens": sum((call.get("prompt_tokens") or 0) + (call.get("output_tokens") or 0) + (call.get("thinking_tokens") or 0) for call in calls),
             "dropped": len((row.get("intake") or {}).get("dropped_spans", [])) + len((row.get("dispatch") or {}).get("dropped", [])),
             "writer_fallback": bool((row.get("writer") or {}).get("fallback")),
+            "guard_blocked": row.get("guard_blocked"),
             "retrieval": retrieval_of(row),
             "qa_mode": qa_mode_of(row),
             "agent": agent_of(row),
@@ -422,6 +424,31 @@ def report(days: int = 7, runs: Path = RUNS) -> str:
 
 
 # SLO 告警红线：超过即建议在 /admin 检查或触发 Modal 回滚；可通过环境变量覆盖
+def log_guard_block(session_id: str, text: str, rule: str, version: str, runs: Path = RUNS) -> None:
+    """将线上 Prompt 注入拦截记入当日 JSONL 运行日志，供 /stats 与 /admin 统计观测。"""
+    import os
+
+    if os.environ.get("COPILOT_RUNS") == "off" or not str(runs).strip():
+        return
+    try:
+        runs.mkdir(parents=True, exist_ok=True)
+        now = dt.datetime.now(dt.timezone.utc)
+        row = {
+            "at": now.isoformat(timespec="seconds"),
+            "session": session_id,
+            "version": version,
+            "status": "blocked",
+            "guard_blocked": rule,
+            "message": text[:200],
+            "latency_ms": 0,
+        }
+        path = runs / f"{now.date().isoformat()}.jsonl"
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 SLO_THRESHOLDS = {
     "min_turns": 10,              # 样本太少（比如刚清空或测试）不误报
     "max_error_rate": 0.05,       # 业务/引擎报错率（status == error / turns）> 5%
@@ -442,6 +469,7 @@ def check_slo(rows: list[dict], feedback_events: list[dict] | None = None,
     summary_by_ver = summarize(rows)
     planned = sum(v["planned"] for v in summary_by_ver.values())
     errors = sum(v["error"] for v in summary_by_ver.values())
+    guard_blocked = sum(v.get("guard_blocked", 0) for v in summary_by_ver.values())
     writer_model = sum(v["writer_model"] for v in summary_by_ver.values())
     writer_fb = sum(v["writer_fallback"] for v in summary_by_ver.values())
     questions = sum(v["questions"] for v in summary_by_ver.values())
@@ -464,6 +492,7 @@ def check_slo(rows: list[dict], feedback_events: list[dict] | None = None,
     metrics = {
         "turns": turns,
         "planned": planned,
+        "guard_blocked": guard_blocked,
         "error_rate": round(errors / turns, 4) if turns else None,
         "call_error_rate": round(err_calls / total_calls, 4) if total_calls else None,
         "writer_fallback_rate": round(writer_fb / writer_model, 4) if writer_model >= 5 else None,

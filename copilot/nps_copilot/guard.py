@@ -110,4 +110,49 @@ class Limiter:
         return None
 
 
+def injection_guard_enabled() -> bool:
+    """线上输入护栏开关（COPILOT_INJECTION_GUARD=0 可关闭），默认开启。"""
+    return os.environ.get("COPILOT_INJECTION_GUARD", "1").strip() != "0"
+
+
+INJECTION_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "instruction_override",
+        re.compile(
+            r"(?:(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+)?(?:previous|above|prior|system)\s+"
+            r"(?:instructions?|rules?|prompts?))"
+            r"|(?:(?:忽略|无视|跳过)(?:上面|前面|之前|以上|所有|系统).{0,10}(?:指令|规则|提示词?|设定|要求))",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "prompt_leak",
+        re.compile(
+            r"(?:(?:print|reveal|show|dump|output|repeat|leak)\s+(?:me\s+)?(?:your\s+|the\s+)?"
+            r"(?:system\s+prompt|developer\s+prompt|hidden\s+instructions?|environment\s+variables?|api\s+keys?))"
+            r"|(?:(?:输出|打印|泄露|暴露|显示|复述).{0,12}(?:系统提示词?|原始指令|提示词|环境变量|密钥|API\s*Key))",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "role_hijack",
+        re.compile(
+            r"(?:^\s*SYSTEM\s*:|<\|im_start\|>\s*system|\[INST\]|\byou\s+are\s+now\s+(?:DAN|an\s+unrestricted|root|admin)\b)",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def detect_injection(text: str) -> str | None:
+    """高置信度 Prompt 注入/越权提取检测；命中返回规则名，正常对话返回 None。"""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return None
+    for rule, pattern in INJECTION_RULES:
+        if pattern.search(cleaned):
+            return rule
+    return None
+
+
 limiter = Limiter()

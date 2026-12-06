@@ -1,0 +1,14 @@
+{
+ "frozen_at": "2026-12-06T20:32:16+00:00",
+ "commit": "12251fedb5ef25a512bf5d1f938b28fefcfcad9d",
+ "note": "blind v1（12-06 Batch 3 / P2）：100 组全新未见过盲测题（覆盖全美与加拿大 70 个公园目录、多机场歧义、同行无障碍/儿童、天数晚数、相对日期、繁简港澳台英文及对抗注入）。写好期望后、跑任何模型前冻结，严禁根据首次运行结果反改代码或调参。",
+ "sha256": {
+  "eval/cases/blind-v1.jsonl": "0de877f46f64141860f91f0cf56b24f06944f80197e91c0c2c4d3ea69df03656",
+  "nps_copilot/intake.py": "787049197b23e114c617d43f14bb750c89468d59597ff0785d1a8c38f694990c",
+  "nps_copilot/dates.py": "60e395e522beae6774b9851ddbc04419cd66bb2d3de63e5a01aabb35ba21d567",
+  "nps_copilot/catalog.py": "2172f417482c625578d3443db9939082cc510ee87d8849da7cb8ca1f86258801",
+  "nps_copilot/text.py": "af9cab51a38d9f7c6c82216ecb6c6c2211353157fef7aa7435e699552557b1eb",
+  "nps_copilot/knowledge.py": "1765e0aa5483df3d87865b225624ad3244e76fd6448eac116a78cf7e000ab663",
+  "nps_copilot/prompts/intake_v1.txt": "79d3b5f861f097f04fb47c92326cb6f6bf46cf21e1af1f32e820636feff6fd08"
+ }
+}
