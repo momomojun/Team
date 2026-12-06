@@ -1,0 +1,53 @@
+# 每天巡检一次线上 Copilot 的 SLO 质量与报错红线：
+# 若报错率、Writer/QA 编造退回率、P90 延迟或用户点踩率超标，自动在仓库开/更新单个滚动告警 Issue（标签 slo-alert），
+# 并附上 Modal 一键回滚链接；指标恢复正常后自动关闭告警 Issue。
+name: Copilot SLO monitor
+
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: slo-monitor
+  cancel-in-progress: false
+
+jobs:
+  slo:
+    name: Check production SLOs
+    runs-on: ubuntu-latest
+    env:
+      COPILOT_URL: ${{ secrets.COPILOT_URL || 'https://momomojun--nps-copilot-web.us-east.modal.run' }}
+      COPILOT_TOKEN: ${{ secrets.COPILOT_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check production /stats SLOs
+        id: check
+        run: |
+          python copilot/scripts/check_slo.py --url "$COPILOT_URL" --days 7 --out slo-report.md | tee slo.log
+          echo "status=$(grep -m1 '^STATUS=' slo.log | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          echo "breached=$(grep -m1 '^BREACHED=' slo.log | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          cat slo-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or resolve rolling SLO alert issue
+        run: |
+          issue=$(gh api "repos/${{ github.repository }}/issues?state=open&labels=slo-alert&per_page=10" --jq '.[] | select(.body | contains("<!-- copilot-slo-rolling -->")) | .number' | head -1)
+          if [ "${{ steps.check.outputs.breached }}" = "1" ]; then
+            if [ -z "$issue" ]; then
+              gh label create slo-alert --color b60205 --description "Copilot production SLO breach" 2>/dev/null || true
+              gh issue create --label slo-alert --title "Copilot SLO 告警：质量或报错指标超标 / Copilot SLO Breach" --body-file slo-report.md
+            else
+              gh issue edit "$issue" --body-file slo-report.md
+              gh issue comment "$issue" --body "最近一次巡检仍触及 SLO 红线（$(date -u +%FT%TZ)）。"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file slo-report.md
+            gh issue close "$issue" --comment "SLO 指标已恢复正常，自动关闭告警。"
+          fi

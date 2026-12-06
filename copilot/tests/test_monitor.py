@@ -59,3 +59,41 @@ def test_recent_shows_the_agent_steps():
     assert row["agent"] == {"steps": 3, "tools": ["season_rank", "find_attractions"], "tool_ms": 9500, "answer": "not_found",
                             "fallback": None, "errors": ["没说是哪座公园", "TimeoutExpired: node"]}
     assert monitor.recent([{"session": "a", "turn": 1, "message": "6 月去锡安"}])[0]["agent"] is None
+
+
+def test_check_slo_insufficient_ok_and_breaches():
+    # 样本不足时不误报
+    few = [{"session": "s1", "turn": 1, "status": "error"}] * 3
+    assert monitor.check_slo(few)["status"] == "insufficient_data"
+
+    # 健康样本
+    healthy = [
+        {
+            "session": f"s{i}", "turn": 1, "version": "copilot/0.7.4", "prompts": {"intake/v1": "a"},
+            "status": "planned", "latency_ms": 1800,
+            "calls": [{"task": "intake", "model": "gemini-3.5-flash-lite", "prompt_tokens": 100, "output_tokens": 20}],
+            "writer": {"prompt": "writer/v1"},
+        }
+        for i in range(12)
+    ]
+    ok_res = monitor.check_slo(healthy, [{"rating": "up"}] * 6)
+    assert ok_res["status"] == "ok" and not ok_res["recommend_rollback"] and not ok_res["breaches"]
+
+    # 同时触发报错率、Writer 退回率、P90 延迟与点踩率告警
+    bad = [
+        {
+            "session": f"b{i}", "turn": 1, "version": "copilot/0.7.4", "prompts": {"intake/v1": "a"},
+            "status": "error" if i < 2 else "planned",
+            "latency_ms": 30000 if i < 3 else 2000,
+            "calls": [{"task": "intake", "model": "gemini-3.5-flash-lite", "error": "429"} if i < 3 else
+                      {"task": "intake", "model": "gemini-3.5-flash-lite", "prompt_tokens": 10, "output_tokens": 5}],
+            "writer": {"prompt": "writer/v1", "fallback": "unfaithful" if i < 2 else None},
+        }
+        for i in range(10)
+    ]
+    events = [{"rating": "down"}] * 3 + [{"rating": "up"}] * 3
+    bad_res = monitor.check_slo(bad, events)
+    breached = {b["metric"] for b in bad_res["breaches"]}
+    assert bad_res["status"] == "alert" and bad_res["recommend_rollback"]
+    assert {"error_rate", "call_error_rate", "writer_fallback_rate", "p90_latency_ms", "down_rate"} <= breached
+

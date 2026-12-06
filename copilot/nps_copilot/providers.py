@@ -702,7 +702,7 @@ def alerts_chain(batch: bool = True) -> list:
     ], batch)
 
 
-CHAT_STEPS = ("dispatch", "intake", "qa", "writer")
+CHAT_STEPS = ("dispatch", "intake", "qa", "agent", "team_plan", "team_review", "writer")
 KINDS = {"gemini": "GeminiProvider", "openai": "OpenAIProvider", "openrouter": "OpenRouterProvider", "groq": "GroqProvider",
          "deepseek": "DeepSeekProvider", "ollama": "OllamaProvider"}
 
@@ -737,8 +737,8 @@ class StepRouter:
 
 
 def step_models(default: Provider) -> Provider:
-    """COPILOT_STEP_MODELS="intake=openai:gpt-4.1-mini,qa=groq:qwen/qwen3.8-27b"：这几步单独换模型，出错退回平常的顺序。
-    步骤只有 dispatch（调度员）、intake（摘条件）、qa（回答问题）、writer（写说明）；读公告另用 COPILOT_ALERTS_PROVIDER。
+    """COPILOT_STEP_MODELS="intake=openai:gpt-4.1-mini,team_plan=gemini,qa=groq:qwen/qwen3.8-27b"：这几步单独换模型，出错退回平常的顺序。
+    步骤支持 dispatch / intake / qa / agent / team_plan / team_review / writer；读公告另用 COPILOT_ALERTS_PROVIDER。
     写错了（步骤、提供方不认识，或者那一家没配 key）直接报错，不悄悄忽略"""
     raw = os.environ.get("COPILOT_STEP_MODELS", "").strip()
     if not raw:

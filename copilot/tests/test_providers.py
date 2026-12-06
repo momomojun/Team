@@ -258,6 +258,12 @@ def test_step_models_send_some_steps_to_their_own_model(monkeypatch, fake_api):
         with pytest.raises(ProviderError):
             chat_provider()
 
+    # 多 agent 规划/审查与 search agent 也能单独路由
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("COPILOT_STEP_MODELS", "team_plan=gemini,team_review=groq:qwen/qwen3.8-27b,agent=gemini")
+    routed = chat_provider()
+    assert set(routed.steps) == {"team_plan", "team_review", "agent"}
+
 
 def test_free_models_come_first_in_chat_and_alerts(fake_api, monkeypatch):
     from nps_copilot.providers import alerts_chain, cloud_chain
