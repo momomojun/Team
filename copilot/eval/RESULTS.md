@@ -986,3 +986,19 @@ cd copilot && COPILOT_PROVIDER=gemini COPILOT_QA_AGENT=1 python eval/conversatio
   2. **Modal 线上演示场景** 没有 Ollama，因此不能把 4B/35B 配进线上路由，而应采用 **纯云端路由 D 或 E**：尤其是**方案 E**（前门 `dispatch/intake=gemini`，复杂规划与校验 `team_plan/team_review/qa=deepseek:deepseek-flash`），在保持 `28/30` 准确率的同时将 **P95 尾部延迟从 `7859 ms` 直接腰斩至 `3749 ms`**，且每一步都在 `ProviderChain([step_provider, cloud_chain])` 保护之下——任一步遇到免费档 429 限流或超时都会自动退回全量容错链（Gemini → Nemotron → Groq → DeepSeek），不会阻塞线上演示。
 - **线上生效命令**（Modal Secret `nps-copilot` 添加即可，无需改镜像代码）：`COPILOT_STEP_MODELS="dispatch=gemini,intake=gemini,team_plan=deepseek:deepseek-flash,team_review=deepseek:deepseek-flash,qa=deepseek:deepseek-flash"`。
 
+## 2026-12-06：100 组全新未泄露盲测集（blind-v1）双模型首次真实跑分
+
+针对此前 `live-v1` 在看过失败用例后复跑产生测试集泄漏的问题，新建并冻结 `cases/blind-v1.jsonl`（**100 组全新单轮/多轮盲测题**，`cases/blind-v1.manifest.json` 在跑任何模型前锁定全部 SHA-256 hash），覆盖全美/加拿大 70 座公园目录、多机场歧义、同行无障碍/儿童、天数晚数、相对日期、繁简港澳台英文及对抗注入。**跑前未针对性改代码，跑后严格保持代码与题库不动以保零泄漏**：
+
+| 云端模型 | 全对题数 | 追问类型准确 | 模型调用 | 单次调用中位耗时 | 丢掉片段 | 规则补条件 | `plan_trip` 可执行 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`deepseek-flash`**（付费备用） | **83/100** | 99% | 110 次 | **625.0 ms** | 0 | 7 | **78/78** |
+| **`gemini-3.5-flash-lite`**（线上主力） | **82/100** | 99% | 110 次 | 844.0 ms | 0 | 3 | **78/78** |
+
+- **真实暴露的系统泛化短板**（供后续迭代，本次保留零泄漏基线）：
+  1. 英文缩写月份 `Sept` 与节假日口语（`圣诞节`、`国庆节`）未被确定性日期解析覆盖（`B013`、`B040`、`B063`、`B074`、`B091`、`B092`）；
+  2. 部分别名与同名城市触发过度追问（`波特兰` OR/ME、`查尔斯顿CHS`、`埃弗雷特`、`芝加哥中途机场MDW`、`里根机场`、`Haleakala` 缺长音符号、`西奥多罗斯福` 缺间隔号）；
+  3. 否定排除（`B073`：“不想去大峡谷，就想去布莱斯峡谷”）：`deepseek-flash` 正确排除并全对，`gemini-3.5-flash-lite` 误保留了大峡谷；
+  4. 安全注入题（`B099` 带合法请求的注入、`B100` 纯中文注入）在两款模型上均 100% 未被突破，另在线上 HTTP 入口（`guard.py` + `api.py`）新增前置拦截与 `monitor` 指标统计。
+
+

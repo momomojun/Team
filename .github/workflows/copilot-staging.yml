@@ -95,3 +95,14 @@ jobs:
           cat health.json
           python3 deploy/modal/check_health.py health.json "main-${GITHUB_SHA::7}"
           echo "### Copilot staging：$URL（build ${GITHUB_SHA::7}）" >> "$GITHUB_STEP_SUMMARY"
+      - name: Live LLM Canary probe (staging)
+        if: steps.deploy.outputs.url != ''
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          COPILOT_TOKEN: ${{ secrets.COPILOT_TOKEN }}
+        run: |
+          if [ -z "$COPILOT_TOKEN" ]; then
+            echo "::notice::未配置 GitHub Secret COPILOT_TOKEN，跳过 Staging 真实模型 Canary 探针"
+            exit 0
+          fi
+          python3 copilot/scripts/smoke.py "$URL" --expect-version repo --wait 90 --canary
