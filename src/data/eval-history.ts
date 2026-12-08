@@ -1647,5 +1647,30 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "83 + 2"
     }
   ]
+},
+{
+  "date": "2026-12-07",
+  "titleZh": "难的长对话：修代码前后三个模型对照",
+  "titleEn": "Hard long conversations: three models before and after the fixes",
+  "kind": "conversation",
+  "summaryZh": "8 段难的长对话（加回去掉的公园、星期几的说法、中途加休息日、“第二个公园”这种指代、夹一句注入），先提交期望再跑。本机的 Qwen4、Qwen3.5 和线上的 Gemini 错在同样的地方，是代码的毛病；逐条修了以后三个模型都 51/51。看过失败修出来的，不算没见过的数据，下一步写 hard-v2。",
+  "summaryEn": "8 hard long conversations (adding back a dropped park, weekday ranges, a rest day mid-trip, references like \"the second park\", an injected instruction) were committed and then run. Local Qwen4, local Qwen3.5 and production Gemini failed in the same places, so the bugs were in our code; after fixing each one all three models score 51/51. These were tuned on, so they are not unseen data; hard-v2 is next.",
+  "results": [
+    {
+      "suite": "hard-v1 修代码前",
+      "model": "Qwen4 / Qwen3.5 / Gemini",
+      "score": "32/51 · 28/51 · 4/16（3 组）"
+    },
+    {
+      "suite": "hard-v1 修了以后（回放 + 补录）",
+      "model": "Qwen4 / Qwen3.5 / Gemini",
+      "score": "51/51 · 51/51 · 51/51"
+    },
+    {
+      "suite": "blind-v1 回放（改完以后）",
+      "model": "Gemini / DeepSeek",
+      "score": "82 · 83（不变）"
+    }
+  ]
 }
 ];
