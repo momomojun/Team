@@ -26,6 +26,7 @@ QA_SCHEMA = {
         "sources": {"type": "array", "maxItems": 5, "items": {"type": "integer", "minimum": 0, "maximum": 9}},
     },
 }
+INDEFINITE = re.compile(r"(什么|啥|哪儿?|哪里|哪个|怎么|怎样|多少)\s*(都|也)|几乎")
 QUESTION = re.compile(r"吗|呢|么|怎|什么|啥|多远|多久|多长|多少|几|哪|如何|是否|能不能|可不可以|有没有|要不要|是不是|"
                       r"介绍|讲讲|说说|聊聊|告诉我|推荐|"
                       r"\b(what|when|where|which|who|why|how|tell me|describe|recommend|suggest|explain)\b", re.I)
@@ -41,8 +42,9 @@ ABOUT_TRIP = re.compile(r"这些|这几个|行程|安排的|排的|哪个|哪些
 SNIPPET = 260
 # 问的是没排进去的景点（“没排进去的都是哪个公园的”“为什么没去 XX”）：把完整的没排进去的清单（按公园分）给模型。
 # 回复里只写了前 6 个“等 26 处”，10-21 仓库主人问“这些没排进去的地方都是哪个国家公园”，模型答不上来
+# “资料里没有直接写两个公园连玩几天，只给了黄石的参考：……”是部分有、接着正经回答，不算（12-06 难的长对话 H08）
 # 模型勾了“找到了”，回答却一开头就说资料里没写（11-19 线上：“网站的资料里没写这个”后面还附了一串资料）：按没找到处理
-NOT_WRITTEN = re.compile(r"^\W*(这个|这些)?(网站的?)?资料里(面)?(没写|没有写|没有提到|没提到|没有相关|没有这方面|没有)|"
+NOT_WRITTEN = re.compile(r"^\W*(这个|这些)?(网站的?)?资料里(面)?(没写|没有写|没有提到|没提到|没有相关|没有这方面|没有)(?!直接|明确|具体|单独|专门)|"
                          r"^\W*(the )?site'?s? (data|notes?) (doesn'?t|does not|don'?t|has no)|^\W*(that|this) isn'?t in the site", re.I)
 
 
@@ -54,7 +56,9 @@ SKIPPED_Q = re.compile(r"没排|没去|没安排|没有排|没放|排不进|去�
 
 
 def is_question(message: str) -> bool:
-    text = normalize(message)
+    # “什么都不去”“哪都不想去”“怎么都行”“几乎”：是“全都 / 全不”，不是疑问（12-06 难的长对话 H05：
+    # “第三天我想休息一天，什么都不去”被当成提问，规划 agent 没读，休息日到下一句才排上）
+    text = INDEFINITE.sub(" ", normalize(message))
     if QUESTION.search(text):
         return True
     request = REQUEST.search(text)
