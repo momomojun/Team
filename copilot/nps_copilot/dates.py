@@ -324,3 +324,32 @@ def date_range_days(text: str, first: DateParts, second: DateParts, reference: d
     if end < start:
         end = end.replace(year=end.year + 1)
     return (end - start).days + 1
+
+
+# “周日晚上要飞回去”“周日离开”：后一个星期几是这趟结束的那天
+TRIP_END = re.compile(r"回去|回来|飞回|回国|回家|离开|飞走|返程|结束|走了?\b|为止|\bback\b|\bleave\b|\bfly (?:home|out)\b|\bhead home\b", re.I)
+RANGE_LINK = re.compile(r"\s*(?:到|至|-|–|—|~|～|\bto\b|\bthrough\b|\buntil\b)\s*$", re.I)
+
+
+def weekday_range(text: str, reference: dt.date) -> tuple[dt.date, int] | None:
+    """“下周四到拉斯维加斯，周日晚上要飞回去”“这周五到周日”：说了两个星期几、后一个是这趟结束的那天 → (出发那天, 一共几天)。
+    后一个没写“下周”的，是出发以后最近的那个星期几（12-06 难的长对话 H07：以前只认出下周四，一直追问玩几天）"""
+    text = normalize(text)
+    hits = list(WEEK_ZH.finditer(text))
+    if len(hits) < 2:
+        return None
+    first, second = hits[0], hits[1]
+    between, after = text[first.end():second.start()], text[second.end():second.end() + 16]
+    if not (RANGE_LINK.fullmatch(between) or TRIP_END.search(after)):
+        return None
+
+    def weekday_of(match: re.Match) -> tuple[int, str]:
+        prefix = match.group(1) or match.group(3) or ""
+        return (WEEKDAY_ZH[match.group(2)] if match.group(2) else 5), prefix
+
+    weekday, prefix = weekday_of(first)
+    start = _weekday(reference, weekday, prefix)
+    end_weekday, end_prefix = weekday_of(second)
+    end = _weekday(reference, end_weekday, end_prefix) if end_prefix else start + dt.timedelta(days=(end_weekday - start.weekday()) % 7)
+    days = (end - start).days + 1
+    return (start, days) if 1 <= days <= 14 else None

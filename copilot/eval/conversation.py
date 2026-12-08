@@ -10,7 +10,7 @@
 - status：planned / needs_input / error
 - say：回复里都要有的片段；say_any：至少有一个；not_say：都不能有（比如提问时不该重印行程的“第 1 天（”）
 - request：当前条件（TripRequest 的子集）；parks_set：公园（不管顺序）
-- plan_has / plan_lacks：行程里有 / 没有的景点 id；night：{"1": 住处 id}
+- plan_has / plan_lacks：行程里有 / 没有的景点 id；night：{"1": 住处 id}；empty_days：这几天什么都不排（休息日，12-07）
 - fresh：前面的条件和行程都清掉了（“帮我安排一个新的行程”）
 - options_include：追问的选项里要有这些（按中文名或英文名认，“优胜美地”“Yosemite”）；options_min：选项至少几个
 - has_parks：这一轮之后已经定了公园（不管是哪座，模型推荐的公园每次可能不一样）
@@ -76,6 +76,9 @@ def check(expect: dict, session: Session, reply) -> list[str]:
     ids = plan_ids(result)
     problems += [f"行程里没有 {i}" for i in expect.get("plan_has", []) if i not in ids]
     problems += [f"行程里还有 {i}" for i in expect.get("plan_lacks", []) if i in ids]
+    days = (result or {}).get("days") or []
+    problems += [f"第 {n} 天还排了景点" for n in expect.get("empty_days", [])
+                 if n > len(days) or (days[n - 1].get("stops") or [])]
     for night, lodging in expect.get("night", {}).items():
         days = (result or {}).get("days", [])
         actual = (days[int(night) - 1].get("lodging") or {}).get("id") if len(days) >= int(night) else None

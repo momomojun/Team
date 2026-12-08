@@ -20,14 +20,14 @@ from dataclasses import dataclass, field
 
 from . import catalog
 from .catalog import ROOT
-from .dates import next_occurrence, parse_date_spans, relative_date
+from .dates import ZH_NUMBER, next_occurrence, parse_date_spans, relative_date, zh_number
 from .knowledge import _name_hit, index
 from .text import normalize
 
 OPEN_Q = re.compile(r"开没开|开着|开吗|开不开|开放吗|开门|开了吗|还开|能去吗|能不能去|可以去吗|去得了|通车|通了|封路|封了|关了|关门|关闭|"
                     r"\b(open|closed|accessible|plowed)\b", re.I)
 DRIVE_Q = re.compile(r"多远|多久能到|要多久|多长时间|开车要?多|要开多|开多久|车程|几个小时|多少分钟|how far|how long.*(drive|take|get)|drive time|driving time", re.I)
-SEARCH_Q = re.compile(r"有哪些|有什么|有没有.*(步道|景点|瀑布)|推荐|适合|哪几个|哪几条|找几个|which (trails?|hikes?|sights?)|recommend|suggest|suitable|good for", re.I)
+SEARCH_Q = re.compile(r"有哪些|有什么|有没有.*(步道|景点|瀑布)|推荐|适合|哪几个|哪几条|找几个|最值得|最有名|最出名|必去|必看|必玩|热门的?景点|must[- ]see|best (sights?|spots?|places|things to (see|do)|hikes?|trails?)|top \d+|highlights|which (trails?|hikes?|sights?)|recommend|suggest|suitable|good for", re.I)
 KINDS = [
     (re.compile(r"步道|徒步|走路|爬山|hik|trail", re.I), "hike"),
     (re.compile(r"瀑布|waterfall", re.I), "waterfall"),
@@ -35,10 +35,14 @@ KINDS = [
     (re.compile(r"游客中心|visitor center", re.I), "visitor"),
     (re.compile(r"景观道|自驾|drive", re.I), "drive"),
 ]
+# 问的是吃饭、住宿、购物（“推荐个好吃的中餐馆”）：不是找景点，不查（12-06 难的长对话 H06：以前因为有“推荐”查了一串景点）
+NOT_SIGHTS = re.compile(r"餐馆|餐厅|饭店|好吃|吃饭|吃的|中餐|美食|小吃|咖啡|超市|加油|购物|商店|酒店|旅馆|住哪|住宿|\b(?:restaurants?|food|eat|dinner|lunch|breakfast|coffee|grocery|hotels?|lodges?|stay)\b", re.I)
 NO_PERMIT = re.compile(r"不用抽签|不抽签|不用预约|不要预约|不需要许可|不用许可|免预约|no permit|without (a )?permit|no reservation", re.I)
 EASY = re.compile(r"简单|轻松|好走|不累|easy", re.I)
 MILES = re.compile(r"(\d+(?:\.\d+)?)\s*(英里|mi(?:les?)?)\s*(以内|以下|之内)?", re.I)
 KM = re.compile(r"(\d+(?:\.\d+)?)\s*(公里|千米|km)\s*(以内|以下|之内)?", re.I)
+# “最值得看的三个景点”：问几个就列几个（最多 8 个，12-07 H08）
+COUNT = re.compile(r"(\d{1,2}|" + ZH_NUMBER + r")\s*(?:个|条|处)\s*(?:景点|步道|地方|瀑布|观景点|徒步)")
 KID = re.compile(r"(\d{1,2})\s*岁|(\d{1,2})[- ]?(?:year|yr)s?[- ]?old", re.I)
 DAY_N = re.compile(r"第\s*(\d{1,2})\s*天|day\s*(\d{1,2})", re.I)
 AIRPORT_WORD = re.compile(r"机场|airport", re.I)
@@ -186,12 +190,15 @@ def plan_requests(question: str, parks: list[str], request: dict | None, result:
         if out:
             trace["why"] = "is_open"
             return out, trace
-    if SEARCH_Q.search(text):
+    if SEARCH_Q.search(text) and not (NOT_SIGHTS.search(text) and not any(pattern.search(text) for pattern, _ in KINDS)):
         scope = [p.id for p in places if p.kind == "park"] or [code for code, _ in catalog.find_all(question, catalog.parks())] or parks
         if not scope:
             return out, trace
         kinds = [kind for pattern, kind in KINDS if pattern.search(text)]
-        search: dict = {"tool": "search", "parks": scope[:3], "limit": 8}
+        limit = 8
+        if (count := COUNT.search(text)) and (n := zh_number(count.group(1))):
+            limit = max(1, min(n, 8))
+        search: dict = {"tool": "search", "parks": scope[:3], "limit": limit}
         if kinds:
             search["kinds"] = kinds
         if NO_PERMIT.search(text):

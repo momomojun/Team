@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import catalog, prompts
-from .dates import EN_NUMBERS, ZH_NUMBER, zh_number, DAYS_RE, DAYS_RI, WEEK_RE, DateParts, date_range_days, expand_date_words, merge, next_occurrence, parse_date_spans, parse_days, relative_date, relative_month
+from .dates import EN_NUMBERS, ZH_NUMBER, zh_number, DAYS_RE, DAYS_RI, WEEK_RE, DateParts, date_range_days, expand_date_words, merge, next_occurrence, parse_date_spans, parse_days, relative_date, relative_month, weekday_range
 from .knowledge import group_mention, group_parks, inside_place_name
 from .providers import Provider, ProviderError
 from .text import contains, normalize
@@ -40,6 +40,19 @@ EXTRACTION_SCHEMA = {
 MAX_DAYS = 14
 # “我还要去红木”“顺便去一下红木”“also Redwood”：在已经说过的公园上再加一座，不是换成它
 ADD_PARK = re.compile(r"还要去|还想去|还去|也要去|也想去|也去|再去|再加|加上|加一座|顺便|顺路去|一起去|\balso\b|\btoo\b|\badd\b|\bplus\b|as well", re.I)
+# “把布莱斯加回来”“三个都去”“both”：把说到的公园和原来的合在一起（12-06 难的长对话 H01：以前只剩布莱斯）
+ADD_BACK = re.compile(r"加回来|加回去|也去|都去|都要去|全都去|全去|[两三四五六]个都|都玩|一起玩|\bboth\b|\ball (?:three|four|of them)\b|\bback in\b", re.I)
+# 这座公园不去了：说在公园名字前面的（“不去布莱斯”“去掉布莱斯”“instead of Bryce”）、后面的（“布莱斯不去了”“把布莱斯换成大峡谷”）
+DROP_BEFORE = re.compile(r"(?:不去|去掉|删掉|删除|不要|取消|换掉|拿掉|跳过|\bskip|\bdrop|\bremove|\binstead of)\s*(?:了|掉)?\s*$", re.I)
+DROP_AFTER = re.compile(r"^\s*(?:就|也|先|还是|那个)?\s*(?:不去|不要|不玩|算了|去掉|删掉|取消|拿掉|换成|改成|换掉|\bis out\b)", re.I)
+# 改出发日期的说法：有这些词，说到的星期几才是新的出发日；没有、又落在这趟里面的（“周六想睡个懒觉，10点以后再出门”）是在说行程里的某一天
+MOVE_START = re.compile(r"改|换|推迟|提前|延后|挪|出发|开始|动身|启程|\binstead\b|\bchange|\bmove|\bstart|\bdepart|\bleave on", re.I)
+DAY_ACTIVITY = re.compile(r"\d{1,2}\s*点|睡|懒觉|休息|出门|早上|上午|中午|下午|晚上|那天|当天|\bmorning\b|\bevening\b|\bsleep in\b|\d\s*(?:am|pm)\b", re.I)
+MONTH_FIX = re.compile(r"(?:是|改成|改到|换成|换到|应该是|其实是)\s*(\d{1,2}|" + ZH_NUMBER + r")\s*月(?!\s*\d)|"
+                       r"(\d{1,2}|" + ZH_NUMBER + r")\s*月份?\s*(?:才对|不是)")
+# 回答“从哪个机场进出”时，同一句里还有别的条件（天数、日期、节奏、同行的人、住宿）
+MORE_CONDITIONS = re.compile(r"[\d一二两三四五六七八九十]\s*(?:天|日|晚|夜|周|个?星期|月)|号|轻松|悠闲|适中|紧凑|多看|节奏|"
+                             r"带|孩子|小孩|老人|爸妈|父母|露营|民宿|酒店|\bdays?\b|\bnights?\b|\bweeks?\b|\bpace\b|\brelaxed\b|\bkids?\b", re.I)
 REGION_ZH = {"PDX": "俄勒冈州", "PWM": "缅因州", "IAD": "杜勒斯", "DCA": "里根"}
 # 同一个月里的日期范围，后一个只写了日子：“June 3-7 2027”“6月3日到7日”（“到7月2日”“3-7 days”不算）
 SAME_MONTH_RANGE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:日|号|st|nd|rd|th)?\s*(?:-|–|—|~|～|到|至|\bto\b|\bthrough\b|\buntil\b)\s*"
@@ -210,6 +223,7 @@ class Intake:
     # ---------- 对外 ----------
     def step(self, message: str) -> Turn:
         self.history.append(message)
+        self._message = message
         if self.language is None:
             self.language = "en" if is_english(message) else "zh"
         trace: dict[str, Any] = {"prompt": prompts.load("intake").id, "model_called": False}
@@ -334,6 +348,10 @@ class Intake:
                     self.pace = Field(option["value"], "user_confirmation", message.strip())
             elif target in ("origin", "destination"):
                 setattr(self, target, Field({"airport": option["value"]}, "user_confirmation", message.strip()))
+                # “好吧，那就帮我排优胜美地2天，从旧金山出发，轻松一点”：回答了机场，同一句还给了天数、节奏，接着读
+                # （12-06 难的长对话 H06：以前认出 SFO 就不调模型，天数、节奏都丢了）
+                if MORE_CONDITIONS.search(normalize(message)):
+                    return "partial"
             elif target == "days":
                 self.days = Field(option["value"], "user_confirmation", message.strip())
             elif target == "parks":
@@ -453,6 +471,13 @@ class Intake:
         只补天数：整句话里“N天 / N日”“N晚 / N夜”“一周”各最多一处（“5天4晚”“四日三夜”可以，“30天……3天”不补）。
         补了的写进 trace，评测时和模型的成绩分开算"""
         filled = []
+        # “不对，是7月不是6月”“改成8月”：只定了月份时改口，模型常一个片段都不摘（12-06 难的长对话 H02，Qwen3.5）
+        if self.month.value and not self.start_date.value and (fix := MONTH_FIX.search(normalize(message))):
+            month = zh_number(fix.group(1) or fix.group(2))
+            if month and 1 <= month <= 12 and month != self.month.value:
+                self._read_dates([f"{month}月"], message)
+                if self.month.value == month:
+                    filled.append("month")
         # 刚问了“玩几天”“孩子几岁”，只回了一个数（“5”“五”“five”）
         bare = re.fullmatch(r"\s*(\d{1,2}|" + ZH_NUMBER + "|" + "|".join(EN_NUMBERS) + r")\s*[。.!！~]?\s*", normalize(message), re.I)
         if bare and self.asked == "days" and self.days.value is None and (days := zh_number(bare.group(1))):
@@ -474,6 +499,12 @@ class Intake:
         if not self.start_date.value and not self.month.value and not (self.date and self.date.month) and self.pending is None:
             if not parse_date_spans([message])[0] and self._read_relative_date(message):
                 filled.append("date")
+        # “下周四到、周日晚上飞回去”：出发日认出来了，天数按后一个星期几算
+        if self.days.value is None and self.start_date.value and (span := weekday_range(message, self.reference)):
+            start, days = span
+            if start.isoformat() == self.start_date.value:
+                self.days = Field(days, "user", message.strip())
+                filled.append("days")
         # 出发地：模型没摘、原话里只提到一个机场（叫法不在公园名里，“West Yellowstone”不算）。
         # 刚问过出发地就交给追问那边，“进…出…”两个机场的不猜，只说了回程的（“玩完从盐湖城飞回去”）不猜
         if self.origin.source is None and self.destination.source is None and self.pending is None:
@@ -546,12 +577,32 @@ class Intake:
                     self.notes.append(f"没认出“{span}”，先没算进去。" if self.language != "en" else f"I didn't recognize “{span}”, so I left it out.")
                 else:
                     self.unsupported.append(span)
-        if not codes:
+        dropped = self._dropped_parks(message)
+        if self.parks.value and dropped:
+            # “算了布莱斯不去了，换成大峡谷”：原来的去掉说不去的、加上新说的，别的（锡安）留着（12-06 难的长对话 H01：以前只剩大峡谷）
+            kept = [code for code in self.parks.value if code not in dropped]
+            codes = [*kept, *(code for code in codes if code not in dropped and code not in kept)]
+            if not codes:
+                return
+        elif not codes:
             return
-        if self.parks.value and ADD_PARK.search(message):
+        elif self.parks.value and (ADD_PARK.search(message) or ADD_BACK.search(message)):
             codes = [*self.parks.value, *(code for code in codes if code not in self.parks.value)]
         codes = codes[:catalog.max_trip_parks()]
         self.parks = Field(self._order_parks(codes), "user", "、".join(spans))
+
+    @staticmethod
+    def _dropped_parks(message: str) -> set[str]:
+        """这句话里说不去了的公园（“布莱斯不去了”“去掉布莱斯”“把布莱斯换成大峡谷”）"""
+        text = normalize(message)
+        dropped = set()
+        for code, alias in catalog.find_all(message, catalog.parks()):
+            at = text.lower().find(normalize(alias).lower())
+            if at < 0:
+                continue
+            if DROP_BEFORE.search(text[max(0, at - 8):at]) or DROP_AFTER.search(text[at + len(normalize(alias)):]):
+                dropped.add(code)
+        return dropped
 
     @staticmethod
     def _order_parks(codes: list[str]) -> list[str]:
@@ -570,6 +621,8 @@ class Intake:
         if hit is None:
             return False
         date, said = hit
+        if self._inside_trip(date):
+            return False
         unchanged = self.start_date.value == date.isoformat()
         self.date = DateParts(date.year, date.month, date.day)
         self.date_evidence = said
@@ -578,6 +631,15 @@ class Intake:
         if not unchanged:  # 又说了一遍同一天（“19号早上几点出发”）就不再报一次
             self.notes.append(self._date_note(date, said))
         return True
+
+    def _inside_trip(self, date: dt.date) -> bool:
+        """已经定了出发日和天数，这句说到的日子落在这趟里面、又没说要改出发日（“周六我想睡个懒觉，10点以后再出门”）：
+        说的是行程里的某一天，不是新的出发日（12-06 难的长对话 H07：以前把出发日改成了周六，排成 1 天）"""
+        message = getattr(self, "_message", "") or ""
+        if not (self.start_date.value and self.days.value) or MOVE_START.search(message) or not DAY_ACTIVITY.search(message):
+            return False
+        start = dt.date.fromisoformat(self.start_date.value)
+        return start < date < start + dt.timedelta(days=self.days.value)
 
     def _assumed_year(self, month: int, day: int) -> int | None:
         """没说年份的月日：今年还没到的就是今年；今年已经过了两个月以上的就是明年（“1月5日”在 10 月说，就是明年）。
