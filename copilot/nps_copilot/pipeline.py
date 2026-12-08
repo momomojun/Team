@@ -611,11 +611,13 @@ class Session:
         stops, skipped = stop_ids(result), (result or {}).get("skipped")
         agent_trace = None
         if os.environ.get("COPILOT_TOOLS") != "0":
-            from . import agent
+            from . import agent, tools
 
             if agent.enabled():
+                # 危不危险、轮椅婴儿车老人小孩、带狗、信号、厕所：网站整理好的资料先附上（topics.py），模型再决定还要查什么
+                notes, _ = tools.topic_lines(f"{question} {meaning}".strip(), parks, request, zh, lists=False)
                 said, agent_trace = agent.answer(question, parks, self.last_text, self.provider, zh, self.reference_date,
-                                                 request, result, stops, meaning=meaning, skipped=skipped)
+                                                 request, result, stops, meaning=meaning, skipped=skipped, notes=notes)
                 if said is not None:
                     return said, agent_trace
         looked, tool_trace = self._lookup(f"{question} {meaning}".strip(), parks, request, result, zh)

@@ -8,7 +8,9 @@ import { lodgingOptions } from "../src/data/lodging.ts";
 import { nationalParks } from "../src/data/national-parks.ts";
 import { airports } from "../src/data/airports.ts";
 import { parks } from "../src/data/parks.ts";
+import { parkSafetyPages, safetyHazards } from "../src/data/safety.ts";
 import { suitability } from "../src/data/suitability/index.ts";
+import { poorSignal } from "../src/lib/signal-notes.ts";
 import { getDictionary } from "../src/i18n/dictionaries.ts";
 import { airportMinutes, travelMinutes } from "../src/lib/travel.ts";
 
@@ -191,4 +193,45 @@ export function knowledge() {
     });
   }
   return docs;
+}
+
+
+// 普通人常问、按 BM25 找不准的几件事（12-07 hard-v2：带狗、危不危险、轮椅婴儿车老人小孩、信号）：
+// 单独写到 copilot/contracts/topics.json，问到这些时 Copilot（copilot/nps_copilot/topics.py）直接附上，
+// 不放进 knowledge.jsonl（放进去会改变所有问题的打分）
+export function topics() {
+  const parkById = new Map(parks.map((park) => [park.code, park]));
+  const fit = {};
+  const signal = {};
+  for (const a of attractions) {
+    const s = suitability[a.id];
+    if (s) {
+      fit[a.id] = {
+        park: a.park, nameZh: a.nameZh, nameEn: a.nameEn, kind: a.kind,
+        ...(a.mustSee ? { mustSee: true } : {}),
+        ...((a.kind === "hike" ? a.hikeRank : a.hotRank) ? { rank: a.kind === "hike" ? a.hikeRank : a.hotRank } : {}),
+        kidsFromAge: s.kidsFromAge, ...(s.minAge ? { minAge: s.minAge } : {}),
+        stroller: s.stroller, wheelchair: s.wheelchair, seniors: s.seniors,
+        ...(s.hazards?.length ? { hazards: s.hazards } : {}),
+        ...(s.noteZh ? { noteZh: s.noteZh } : {}),
+        ...(s.source ? { source: s.source } : {}),
+      };
+    }
+    const text = [a.summary, ...(a.tips ?? []), a.closedNote ?? ""].join(" ");
+    if (poorSignal(text)) (signal[a.park] ??= []).push({ id: a.id, nameZh: a.nameZh, nameEn: a.nameEn });
+  }
+  return {
+    hazards: safetyHazards.map((h) => ({
+      id: h.id,
+      zh: { title: h.titleZh, what: h.whatZh, prevent: h.preventZh, if: h.ifZh },
+      en: { title: h.titleEn, what: h.whatEn, prevent: h.preventEn, if: h.ifEn },
+      parks: h.parks,
+      sources: h.sources.map((source) => source.url),
+    })),
+    safetyPages: parkSafetyPages,
+    officialUrl: Object.fromEntries(parks.map((park) => [park.code, park.officialUrl ?? `https://www.nps.gov/${park.code}/`])),
+    names: Object.fromEntries(parks.map((park) => [park.code, { zh: parkById.get(park.code).nameZh, en: park.nameEn }])),
+    fit,
+    signal,
+  };
 }

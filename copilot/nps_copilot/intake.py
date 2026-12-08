@@ -53,6 +53,14 @@ MONTH_FIX = re.compile(r"(?:是|改成|改到|换成|换到|应该是|其实是)
 # 回答“从哪个机场进出”时，同一句里还有别的条件（天数、日期、节奏、同行的人、住宿）
 MORE_CONDITIONS = re.compile(r"[\d一二两三四五六七八九十]\s*(?:天|日|晚|夜|周|个?星期|月)|号|轻松|悠闲|适中|紧凑|多看|节奏|"
                              r"带|孩子|小孩|老人|爸妈|父母|露营|民宿|酒店|\bdays?\b|\bnights?\b|\bweeks?\b|\bpace\b|\brelaxed\b|\bkids?\b", re.I)
+# 同行里有老人：“我妈70多了”“my dad is 72”“in their 70s”（12-07 hard-v2：模型只摘了“坐轮椅”，三个模型都没记成老人）
+SENIOR_AGE = re.compile(r"(?<!\d)([6-9]\d)\s*多?\s*(?:岁|了)|\bin\s+(?:their|his|her|my|our)\s+(?:late\s+|early\s+|mid\s+)?([6-9]0)s\b|"
+                        r"\b(?:is|are|turning|turned|aged?)\s+([6-9]\d)\b(?!\s*(?:miles?|mi\b|km|minutes?|mins?|degrees?|°|%|dollars?|\$))|"
+                        r"\b([6-9]\d)\s*(?:years?\s*old|yrs?\s*old|yo\b|y/o)", re.I)
+# 问“能推婴儿车吗”“坐轮椅能去吗”：说明同行有婴儿车、轮椅（模型常只把它当成问题、不摘进同行的人）
+PARTY_GEAR = (("stroller", re.compile(r"婴儿车|推车|bb车|\bstrollers?\b|\bprams?\b", re.I)),
+              ("wheelchair", re.compile(r"轮椅|\bwheelchairs?\b", re.I)))
+NO_GEAR = re.compile(r"不带|没有|不用|不需要|without|\bno\s+(?:stroller|wheelchair)|don'?t\s+(?:have|bring|need|use)", re.I)
 REGION_ZH = {"PDX": "俄勒冈州", "PWM": "缅因州", "IAD": "杜勒斯", "DCA": "里根"}
 # 同一个月里的日期范围，后一个只写了日子：“June 3-7 2027”“6月3日到7日”（“到7月2日”“3-7 days”不算）
 SAME_MONTH_RANGE = re.compile(r"(?<!\d)(\d{1,2})\s*(?:日|号|st|nd|rd|th)?\s*(?:-|–|—|~|～|到|至|\bto\b|\bthrough\b|\buntil\b)\s*"
@@ -471,6 +479,17 @@ class Intake:
         只补天数：整句话里“N天 / N日”“N晚 / N夜”“一周”各最多一处（“5天4晚”“四日三夜”可以，“30天……3天”不补）。
         补了的写进 trace，评测时和模型的成绩分开算"""
         filled = []
+        text = normalize(message)
+        if not self.party.get("seniors") and SENIOR_AGE.search(text):
+            self.party["seniors"] = True
+            self.party_evidence.append(SENIOR_AGE.search(text).group(0))
+            filled.append("party")
+        for key, pattern in PARTY_GEAR:
+            if not self.party.get(key) and (match := pattern.search(text)) and not NO_GEAR.search(text):
+                self.party[key] = True
+                self.party_evidence.append(match.group(0))
+                if "party" not in filled:
+                    filled.append("party")
         # “不对，是7月不是6月”“改成8月”：只定了月份时改口，模型常一个片段都不摘（12-06 难的长对话 H02，Qwen3.5）
         if self.month.value and not self.start_date.value and (fix := MONTH_FIX.search(normalize(message))):
             month = zh_number(fix.group(1) or fix.group(2))

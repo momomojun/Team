@@ -46,6 +46,7 @@ TOOLS = {
 }
 KINDS = ["viewpoint", "hike", "waterfall", "grove", "landmark", "drive", "experience", "visitor"]
 TOOL_LABEL = {
+    "site_notes": ("整理的资料", "notes"),
     "search_knowledge": ("网站资料", "site notes"),
     "is_open": ("开放情况", "opening status"),
     "drive_time": ("车程表", "drive-time table"),
@@ -582,8 +583,9 @@ def _sig(request: dict) -> str:
 
 def answer(question: str, parks: list[str], plan_text: str, provider: Provider | None, zh: bool, reference: str,
            request: dict | None = None, result: dict | None = None, stops: list[str] | None = None,
-           meaning: str = "", skipped: list[dict] | None = None) -> tuple[str | None, dict]:
-    """(回答, trace)；回答是 None 时调用方退回 qa.answer（trace 里写了为什么）"""
+           meaning: str = "", skipped: list[dict] | None = None, notes: list[str] | None = None) -> tuple[str | None, dict]:
+    """(回答, trace)；回答是 None 时调用方退回 qa.answer（trace 里写了为什么）。
+    notes：问到普通人常担心的事（危险、轮椅婴儿车老人小孩、带狗、信号、厕所）时代码先附上的资料（topics.py），算作已经查过的第一条"""
     started = time.monotonic()
     trace: dict = {"mode": "agent", "steps": []}
     if provider is None:
@@ -598,7 +600,7 @@ def answer(question: str, parks: list[str], plan_text: str, provider: Provider |
     left_out = qa.skipped_lines(skipped, zh) if skipped and qa.SKIPPED_Q.search(asked) else []
     when = qa.travel_months(plan_text)
     shown = question if not meaning or normalize(meaning) == normalize(question) else f"{question}（按前面的对话，大概是问：{meaning}）"
-    observations: list[Observation] = []
+    observations: list[Observation] = [Observation(1, "site_notes", {}, list(notes))] if notes else []
     seen: dict[str, int] = {}
     limit = budget()
 
