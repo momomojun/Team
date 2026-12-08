@@ -43,6 +43,8 @@ MILES = re.compile(r"(\d+(?:\.\d+)?)\s*(英里|mi(?:les?)?)\s*(以内|以下|之
 KM = re.compile(r"(\d+(?:\.\d+)?)\s*(公里|千米|km)\s*(以内|以下|之内)?", re.I)
 # “最值得看的三个景点”：问几个就列几个（最多 8 个，12-07 H08）
 COUNT = re.compile(r"(\d{1,2}|" + ZH_NUMBER + r")\s*(?:个|条|处)\s*(?:景点|步道|地方|瀑布|观景点|徒步)")
+# “门票要提前买吗、多少钱”：查门票、年卡、非居民附加费（12-07 hard-v2，以前这条路不查门票）
+FEE_Q = re.compile(r"门票|票价|多少钱|收费|收不收费|年卡|入园费|进园.{0,4}钱|\bfees?\b|\btickets?\b|entrance|entry fee|how much|\bcost\b|\bpass\b|admission", re.I)
 KID = re.compile(r"(\d{1,2})\s*岁|(\d{1,2})[- ]?(?:year|yr)s?[- ]?old", re.I)
 DAY_N = re.compile(r"第\s*(\d{1,2})\s*天|day\s*(\d{1,2})", re.I)
 AIRPORT_WORD = re.compile(r"机场|airport", re.I)
@@ -190,6 +192,12 @@ def plan_requests(question: str, parks: list[str], request: dict | None, result:
         if out:
             trace["why"] = "is_open"
             return out, trace
+    if FEE_Q.search(text) and not DRIVE_Q.search(text):
+        scope = [p.id for p in places if p.kind == "park"] or [code for code, _ in catalog.find_all(question, catalog.parks())] or parks
+        if scope:
+            out += [{"tool": "fees", "park": code} for code in scope[:2]]
+            trace["why"] = "fees"
+            return out, trace
     if SEARCH_Q.search(text) and not (NOT_SIGHTS.search(text) and not any(pattern.search(text) for pattern, _ in KINDS)):
         scope = [p.id for p in places if p.kind == "park"] or [code for code, _ in catalog.find_all(question, catalog.parks())] or parks
         if not scope:
@@ -272,6 +280,10 @@ def format_lines(requests: list[dict], results: list[dict], zh: bool) -> list[st
                 text = minutes_text(result["minutes"], zh)
                 lines.append(f"- {a} 到 {b}：开车约 {text}（车程表按 OSRM 路网算的，不含堵车、找车位）" if zh else
                              f"- {a} to {b}: about {text} by car (from the precomputed OSRM table; no traffic or parking)")
+        elif result["tool"] == "fees":
+            from .agent import format_result
+
+            lines += [line if line.startswith("- ") else f"- {line}" for line in format_result("fees", request, result, zh)]
         elif result["tool"] == "search":
             items = []
             for hit in result.get("results", []):
@@ -293,19 +305,51 @@ def format_lines(requests: list[dict], results: list[dict], zh: bool) -> list[st
     return lines
 
 
-def lookup(question: str, parks: list[str], request: dict | None, result: dict | None, reference: str, zh: bool) -> Lookup:
+def topic_lines(question: str, parks: list[str], request: dict | None, zh: bool | None = None,
+                lists: bool = True) -> tuple[list[str], list[str]]:
+    """问到普通人常担心的事时要附上的几行（topics.py）；范围是这次行程的公园 + 问题里点名的公园"""
+    from . import topics
+    from .knowledge import scope
+
+    wanted = topics.asked(question)
+    party = party_in(question, request)
+    if not wanted and not (party and topics.OK_Q.search(normalize(question))):
+        return [], []
+    named = [p.id for p in places_in(question, parks) if p.kind == "attraction"]
+    in_scope = scope(question, parks)
+    if not named:
+        # “雾径能推轮椅吗”：网站上叫“雾径 · 弗纳尔瀑布”，只说了前半个名字；“Bright Angel步道”：网站上叫 Bright Angel Trail
+        query = normalize(question).lower()
+        named = [doc.id for doc in index()[0] if doc.type == "attraction" and (not in_scope or doc.park in in_scope)
+                 and any(_name_hit(part, query) for part in (*doc.parts, *(topics.short_name(name) for name in doc.names)))][:3]
+    if not wanted and not named:
+        return [], []
+    if zh is None:
+        zh = bool(re.search(r"[一-鿿]", question))
+    # 行程里带着孩子、老人，问“背着孩子走天使降临行不行”：按点了名的景点给同行适合度
+    return topics.lines(question, in_scope, named, party, zh, force=set() if wanted else {"access"}, lists=lists)
+
+
+def lookup(question: str, parks: list[str], request: dict | None, result: dict | None, reference: str, zh: bool,
+           topic_text: str = "") -> Lookup:
     """问题要不要、要怎么查工具；查到了返回给模型看的几行（不用查就是空的）"""
     start = time.perf_counter()
     requests, trace = plan_requests(question, parks, request, result, dt.date.fromisoformat(reference))
     out = Lookup(requests=requests, trace=trace)
+    # 危不危险、轮椅婴儿车老人小孩、带狗、信号、厕所：网站整理好的资料直接附上（topics.py，12-07 hard-v2）
+    extra, asked = topic_lines(topic_text or question, parks, request, zh)
+    if asked:
+        trace["topics"] = asked
     if not requests:
+        out.lines = extra
         return out
     try:
         out.results = call(requests)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
         trace["error"] = str(error)[:200]
+        out.lines = extra
         return out
-    out.lines = format_lines(requests, out.results, zh)
+    out.lines = format_lines(requests, out.results, zh) + extra
     trace.update(requests=[{k: v for k, v in r.items() if k != "text"} for r in requests], results=len(out.results),
                  lines=len(out.lines), latency_ms=round((time.perf_counter() - start) * 1000))
     return out

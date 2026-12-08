@@ -230,7 +230,7 @@ def test_pipeline_uses_the_agent_only_when_switched_on(monkeypatch):
     assert session._ask("冰川点开吗", ["yose"], None, None, True)[0] == "agent 的回答" and seen == ["冰川点开吗"]
     # 这一圈没答出来：退回 qa，trace 里留着为什么
     monkeypatch.setattr(agent, "answer", lambda *args, **kwargs: (None, {"mode": "agent", "fallback": "provider_error"}))
-    monkeypatch.setattr(tools, "lookup", lambda *args: tools.Lookup())
+    monkeypatch.setattr(tools, "lookup", lambda *args, **kwargs: tools.Lookup())
     said, trace = session._ask("冰川点开吗", ["yose"], None, None, True)
     assert said == "qa 的回答" and trace["agent"]["fallback"] == "provider_error"
 

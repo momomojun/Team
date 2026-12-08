@@ -1672,5 +1672,25 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "82 · 83（不变）"
     }
   ]
+},
+{
+  "date": "2026-12-07",
+  "titleZh": "普通人的问法：带狗、危不危险、老人小孩能不能去",
+  "titleEn": "Ordinary travelers: dogs, danger, seniors and kids",
+  "kind": "conversation",
+  "summaryZh": "仓库主人说难题写得太专业，重写成 10 段什么都不懂的普通人对话（中英各半），先提交再跑：第一次三个模型只有 29–32/50。网站有安全模块、同行适合度、门票，可回答问题时用不上；带狗、信号、厕所网站没有。把这些资料按问题附上、没有的老实说，同行的人和口语的节奏按规则补以后，Gemini、Qwen4 50/50，Qwen3.5 48/50。照着这套题修的，下一步写 hard-v3。",
+  "summaryEn": "The owner said the hard set was too expert, so it was rewritten as 10 conversations with first-time travelers who know nothing (half Chinese, half English), committed and then run: all three models scored only 29–32/50 at first. The site had safety, who-can-go and fee data that question answering couldn't use, and nothing on dogs, signal or restrooms. After attaching that data by topic, saying plainly what isn't covered, and reading who is travelling and casual pace by rule, Gemini and Qwen4 score 50/50 and Qwen3.5 48/50. These were tuned on, so hard-v3 is next.",
+  "results": [
+    {
+      "suite": "hard-v2 第一次",
+      "model": "Gemini / Qwen4 / Qwen3.5",
+      "score": "29 · 32 · 31（/50）"
+    },
+    {
+      "suite": "hard-v2 修完（回放 + 补录）",
+      "model": "Gemini / Qwen4 / Qwen3.5",
+      "score": "50 · 50 · 48（/50）"
+    }
+  ]
 }
 ];
