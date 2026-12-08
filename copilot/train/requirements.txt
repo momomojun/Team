@@ -1,0 +1,7 @@
+# 集群上训练用（本机跑 make_data.py 不用装这些）。版本没锁死：Qwen4 要新版 transformers，装最新的；跑通以后把版本记进 README.md
+torch
+transformers
+accelerate
+peft
+datasets
+bitsandbytes
