@@ -330,13 +330,14 @@ def topic_lines(question: str, parks: list[str], request: dict | None, zh: bool 
     return topics.lines(question, in_scope, named, party, zh, force=set() if wanted else {"access"}, lists=lists)
 
 
-def lookup(question: str, parks: list[str], request: dict | None, result: dict | None, reference: str, zh: bool) -> Lookup:
+def lookup(question: str, parks: list[str], request: dict | None, result: dict | None, reference: str, zh: bool,
+           topic_text: str = "") -> Lookup:
     """问题要不要、要怎么查工具；查到了返回给模型看的几行（不用查就是空的）"""
     start = time.perf_counter()
     requests, trace = plan_requests(question, parks, request, result, dt.date.fromisoformat(reference))
     out = Lookup(requests=requests, trace=trace)
     # 危不危险、轮椅婴儿车老人小孩、带狗、信号、厕所：网站整理好的资料直接附上（topics.py，12-07 hard-v2）
-    extra, asked = topic_lines(question, parks, request, zh)
+    extra, asked = topic_lines(topic_text or question, parks, request, zh)
     if asked:
         trace["topics"] = asked
     if not requests:

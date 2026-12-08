@@ -310,7 +310,12 @@ class Session:
             else:
                 answers = self._answers(ctx["asks"], reply.result, zh, trace, ctx["message"])
                 notes = ctx["notes"]
-                reply.text = "\n".join([*notes, reply.text, *answers]) if notes else "\n".join([reply.text, *answers])
+                if answers and self._solo and not ctx.get("had_result"):
+                    # 这句只是在问（“狗在崖边危不危险”），行程是因为条件刚凑齐才排出来的：先答问题，免得回答埋在整个行程后面
+                    # （12-07 hard-v2 V06：问了节奏没回答、转而提问，按适中排好了，回答接在一长串行程后面）
+                    reply.text = "\n".join([*answers, *notes, reply.text])
+                else:
+                    reply.text = "\n".join([*notes, reply.text, *answers]) if notes else "\n".join([reply.text, *answers])
         ctx["reply"] = reply
 
     def finish(self, reply: Reply, turn: dict) -> Reply:
@@ -450,7 +455,8 @@ class Session:
             trace["pronoun"] = self._trace_note
         trace["edits"] = {"include": self.include, "exclude": self.exclude, "nights": self.nights}
         return {"request": self._with_edits(request), "head": head, "notes": notes, "asks": asks,
-                "zh": zh, "message": message, "trace": trace, "legacy_mode": False}
+                "zh": zh, "message": message, "trace": trace, "legacy_mode": False,
+                "had_result": self.last_result is not None}
 
     def _apply_edits(self, edits: list, request: dict, zh: bool, message: str = "") -> list[str]:
         """加减景点、指定住处：名字在这几座公园的资料里对成 id；对不上的说一声，不瞎做"""
@@ -581,7 +587,9 @@ class Session:
                 question = ORDINAL_PARK.sub(park.name_zh if zh else park.name_en, question, count=1)
                 scope, meaning = [code], ""
                 trace["ordinal_park"] = code
-            said, qa_trace = self._ask(question, scope, (result or {}).get("request"), result, zh, meaning=meaning)
+            # 一句话只问了一件事：认“问的是不是危险、轮椅、带狗……”时连原话一起看（调度员改写时常丢掉“my wife uses a wheelchair”这种前半句）
+            said, qa_trace = self._ask(question, scope, (result or {}).get("request"), result, zh, meaning=meaning,
+                                       said=message if len(asks) == 1 else "")
             trace.setdefault("qa", []).append({"query": action.query, **qa_trace})
             out.append(said)
         return out
@@ -605,22 +613,23 @@ class Session:
         return {key: value for key, value in request.items() if value is not None and key != "provenance"}
 
     def _ask(self, question: str, parks: list[str], request: dict | None, result: dict | None, zh: bool,
-             meaning: str = "") -> tuple[str, dict]:
+             meaning: str = "", said: str = "") -> tuple[str, dict]:
         """回答一个问题。COPILOT_QA_AGENT=1：模型自己选查询工具、看了结果再答（agent.py）；这一圈出了问题（返回 None）、
         或者没打开，走原来的：代码按问题认出要查什么（_lookup）、找一次资料就答（qa.answer）"""
         stops, skipped = stop_ids(result), (result or {}).get("skipped")
         agent_trace = None
+        topic_text = " ".join(dict.fromkeys(part for part in (question, meaning, said) if part))
         if os.environ.get("COPILOT_TOOLS") != "0":
             from . import agent, tools
 
             if agent.enabled():
                 # 危不危险、轮椅婴儿车老人小孩、带狗、信号、厕所：网站整理好的资料先附上（topics.py），模型再决定还要查什么
-                notes, _ = tools.topic_lines(f"{question} {meaning}".strip(), parks, request, zh, lists=False)
+                notes, _ = tools.topic_lines(topic_text, parks, request, zh, lists=False)
                 said, agent_trace = agent.answer(question, parks, self.last_text, self.provider, zh, self.reference_date,
                                                  request, result, stops, meaning=meaning, skipped=skipped, notes=notes)
                 if said is not None:
                     return said, agent_trace
-        looked, tool_trace = self._lookup(f"{question} {meaning}".strip(), parks, request, result, zh)
+        looked, tool_trace = self._lookup(f"{question} {meaning}".strip(), parks, request, result, zh, topic_text)
         said, qa_trace = qa.answer(question, parks, self.last_text, self.provider, zh, stops, meaning=meaning, skipped=skipped,
                                    looked=looked)
         if tool_trace:
@@ -629,14 +638,15 @@ class Session:
             qa_trace["agent"] = agent_trace
         return said, qa_trace
 
-    def _lookup(self, question: str, parks: list[str], request: dict | None, result: dict | None, zh: bool) -> tuple[list[str], dict]:
+    def _lookup(self, question: str, parks: list[str], request: dict | None, result: dict | None, zh: bool,
+                topic_text: str = "") -> tuple[list[str], dict]:
         """问题要算的（开没开、车程、按条件找景点）：先调查询工具（tools.py），结果交给回答问题的模型。COPILOT_TOOLS=0 关掉"""
         if os.environ.get("COPILOT_TOOLS") == "0":
             return [], {}
         from . import tools
 
-        found = tools.lookup(question, parks, request, result, self.reference_date, zh)
-        return found.lines, (found.trace if found.requests else {})
+        found = tools.lookup(question, parks, request, result, self.reference_date, zh, topic_text=topic_text)
+        return found.lines, (found.trace if found.requests or found.trace.get("topics") else {})
 
     def _quick_answer(self, message: str) -> bool:
         """刚问了用户一句、回答像是在答这一问（“5”“5天”“2”“是的”“第二个”）：直接按追问读，不用调度员。

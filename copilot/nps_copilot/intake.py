@@ -60,6 +60,9 @@ SENIOR_AGE = re.compile(r"(?<!\d)([6-9]\d)\s*多?\s*(?:岁|了)|\bin\s+(?:their|
 # 问“能推婴儿车吗”“坐轮椅能去吗”：说明同行有婴儿车、轮椅（模型常只把它当成问题、不摘进同行的人）
 PARTY_GEAR = (("stroller", re.compile(r"婴儿车|推车|bb车|\bstrollers?\b|\bprams?\b", re.I)),
               ("wheelchair", re.compile(r"轮椅|\bwheelchairs?\b", re.I)))
+# 节奏：模型常不摘口语的说法（“ok let's do 3 days, nothing too crazy”，12-07 hard-v2 V06，三个模型都又问了一遍节奏）
+PACE_HINT = re.compile(r"nothing (?:too )?(?:crazy|intense)|not too (?:crazy|intense|busy|packed)|take it easy|keep it (?:easy|chill|light|low[- ]key)|"
+                       r"\b(?:chill|relaxed|slow|easy|easygoing|leisurely) pace\b|轻松点|轻松一点|节奏轻松|别太累|不要太累|不想太累|悠闲点|慢慢玩", re.I)
 NO_GEAR = re.compile(r"不带|没有|不用|不需要|without|\bno\s+(?:stroller|wheelchair)|don'?t\s+(?:have|bring|need|use)", re.I)
 REGION_ZH = {"PDX": "俄勒冈州", "PWM": "缅因州", "IAD": "杜勒斯", "DCA": "里根"}
 # 同一个月里的日期范围，后一个只写了日子：“June 3-7 2027”“6月3日到7日”（“到7月2日”“3-7 days”不算）
@@ -490,6 +493,10 @@ class Intake:
                 self.party_evidence.append(match.group(0))
                 if "party" not in filled:
                     filled.append("party")
+        if not self.pace.value and (hint := PACE_HINT.search(text)):
+            self._read_preference(hint.group(0))
+            if self.pace.value:
+                filled.append("pace")
         # “不对，是7月不是6月”“改成8月”：只定了月份时改口，模型常一个片段都不摘（12-06 难的长对话 H02，Qwen3.5）
         if self.month.value and not self.start_date.value and (fix := MONTH_FIX.search(normalize(message))):
             month = zh_number(fix.group(1) or fix.group(2))
@@ -808,7 +815,7 @@ class Intake:
                      r"very (relaxed|slow|leisurely)|super (relaxed|chill|slow)|as slow as|slowest|one or two (places|stops|sights) a day", text, re.I):
             pace = "leisurely"
         # 后面是台湾、香港（粤语）、新马的说法：不要太赶、唔好太赶、唔想太攰（累）、休闲
-        elif re.search(r"轻松|不要太累|不想太累|别安排太满|别排太满|少安排|慢慢|悠闲|悠哉|休闲|不要太赶|别太赶|不想赶|唔好太赶|唔想太赶|唔使赶|唔好太攰|唔想太攰|relax|easy|leisurely|chill|laid[- ]back|not too (busy|packed)", text, re.I):
+        elif re.search(r"轻松|不要太累|不想太累|别安排太满|别排太满|少安排|慢慢|悠闲|悠哉|休闲|不要太赶|别太赶|不想赶|唔好太赶|唔想太赶|唔使赶|唔好太攰|唔想太攰|relax|easy|leisurely|chill|laid[- ]back|not too (busy|packed|crazy|intense|much)|nothing (too )?(crazy|intense)|low[- ]key", text, re.I):
             pace = "relaxed"
         elif re.search(r"适中|普通|一般就行|正常|中等|balanced|moderate|normal", text, re.I):
             pace = "normal"
