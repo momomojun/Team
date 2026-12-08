@@ -7,7 +7,7 @@ import { airports } from "../src/data/airports.ts";
 import { npsCodeOf, parks } from "../src/data/parks.ts";
 import { attractions } from "../src/data/attractions/index.ts";
 import { seasonalRoads } from "../src/data/roads.ts";
-import { knowledge } from "./build-copilot-knowledge.mjs";
+import { knowledge, topics } from "./build-copilot-knowledge.mjs";
 import { localize } from "../src/i18n/convert.ts";
 import { airportMinutes } from "../src/lib/travel.ts";
 import { linked } from "../src/lib/trip-parks.ts";
@@ -116,6 +116,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, "
   write("attractions.json", attractionList);
   const docs = knowledge();
   writeFileSync(new URL("knowledge.jsonl", OUT), docs.map((doc) => JSON.stringify(doc)).join("\n") + "\n");
+  write("topics.json", topics());
   const map = hantToHans();
   write("hant-to-hans.json", map);
   console.log(`写好了：2 个 schema、${parkList.length} 座公园、${airportList.length} 个机场、${docs.length} 条资料、${Object.keys(map).length} 个繁简对照字`);
