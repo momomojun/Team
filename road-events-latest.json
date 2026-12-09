@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-08",
+ "fetched": "2026-12-09",
  "parks": {
-  "yose": "2026-12-08",
-  "seki": "2026-12-08",
-  "crla": "2026-12-08",
-  "lavo": "2026-12-08",
-  "mora": "2026-12-08",
-  "grsm": "2026-12-08"
+  "yose": "2026-12-09",
+  "seki": "2026-12-09",
+  "crla": "2026-12-09",
+  "lavo": "2026-12-09",
+  "mora": "2026-12-09",
+  "grsm": "2026-12-09"
  },
  "closures": [
   {
@@ -360,25 +360,6 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-12-08#2026-12-09",
-   "park": "mora",
-   "roadNames": [
-    "Paradise Road"
-   ],
-   "from": "2026-12-08",
-   "until": "2026-12-09",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The gate at Longmire to Paradise is closed to support public safety.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Paradise Road"
-   ],
-   "segments": 4
-  },
-  {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
    "park": "seki",
    "roadNames": [
@@ -528,14 +509,6 @@
    ],
    "from": "2026-11-18",
    "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads."
-  },
-  {
-   "park": "mora",
-   "roads": [
-    "Paradise Road"
-   ],
-   "from": "2026-12-08",
-   "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
    "park": "seki",
