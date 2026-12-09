@@ -73,4 +73,6 @@ assets/attractions-photos/
 
 # 微调数据（copilot/train/make_data.py 按 seed 重造）和集群上的训练输出
 copilot/train/data/
+copilot/train/data-v1/
 copilot/train/runs/
+copilot/train/models/

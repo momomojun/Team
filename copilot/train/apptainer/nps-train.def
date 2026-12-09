@@ -1,0 +1,16 @@
+# 训练用的容器：整个 Python 环境打成一个 .sif 文件。
+# 为什么用容器（12-08）：集群的共享盘（家目录、/scratch）写小文件特别慢（20 个小文件超过 1 分钟），
+# venv 装 PyTorch 要写几万个小文件；一个大文件的速度正常（每秒约 34 MB）。
+# 构建：sbatch copilot/train/slurm/build_image.sbatch（在计算节点的本地盘 /tmp 里建好，再拷一个文件到 /scratch）
+# CUDA 12.6：A100、H200 都能用，对显卡驱动的要求比 13.x 低。
+Bootstrap: docker
+From: pytorch/pytorch:2.14.1-cuda12.6-cudnn9-runtime
+
+%post
+    # 这个镜像的 PyTorch 装在系统的 Python 3.12 里（不是 conda）。系统 Python 默认不让 pip 装包（PEP 668），
+    # 在容器里打开是正常做法，不影响集群本身。先确认找得到 torch，找不到马上停
+    python3 -c "import torch; print('base torch', torch.__version__)"
+    python3 -m pip install --break-system-packages --no-cache-dir transformers accelerate peft datasets bitsandbytes huggingface_hub
+
+%test
+    python3 -c "import torch, transformers, peft, accelerate; print('torch', torch.__version__, 'cuda', torch.version.cuda, '| transformers', transformers.__version__, '| peft', peft.__version__)"

@@ -1692,5 +1692,55 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "50 · 50 · 48（/50）"
     }
   ]
+},
+{
+  "date": "2026-12-08",
+  "titleZh": "两套没见过的题：hard-v3 和中英对照 compare-v1",
+  "titleEn": "Two unseen suites: hard-v3 and the bilingual compare-v1",
+  "kind": "models",
+  "summaryZh": "先提交期望再第一次跑：hard-v3 是 10 段普通人的长对话（怀孕看火山、恐高晕车、学生没车……），compare-v1 是 30 段中英一一对照的题。四个模型错在同样的地方：担心的事资料里没有（吃饭、天气、蚊虫、签证）、“nothing too packed” 认不出节奏、提问时重印行程、“DC 的机场”认不出，还是要改代码和资料。",
+  "summaryEn": "Expectations were committed before the first run. hard-v3 is 10 long conversations with ordinary travelers (pregnant and volcanoes, fear of heights, students without a car); compare-v1 is 30 paired Chinese and English cases. All four models failed in the same places: worries the data doesn't cover (food, weather, bugs, visas), \"nothing too packed\" not read as pace, reprinting the plan after a question, and \"DC airports\" not recognized. These need code and data fixes.",
+  "results": [
+    {
+      "suite": "hard-v3",
+      "model": "Gemini / Qwen3.5 4B / Qwen3.5 35B / Qwen4 35B",
+      "score": "1/10·32、3/10·33、3/10·37、3/10·34（组·轮，/50）"
+    },
+    {
+      "suite": "compare-v1",
+      "model": "Gemini / Qwen3.5 4B / Qwen3.5 35B / Qwen4 35B",
+      "score": "26·47、24·44、26·47、28·49（组·轮，/30·/51）"
+    }
+  ]
+},
+{
+  "date": "2026-12-09",
+  "titleZh": "在学校集群上微调 Qwen3.5 4B（只学 Intake）",
+  "titleEn": "Fine-tuning Qwen3.5 4B on the school cluster (Intake only)",
+  "kind": "models",
+  "summaryZh": "在 Explorer 集群的一张 A100 上给本机的 Qwen3.5 4B 挂 LoRA，只学从一句话里摘条件；训练数据按公园和机场目录用模板拼，和评测题像的扔掉。第一版数据说法太单一，模型背了模板、单句少对 16 题；第二版把日期、别名、繁体、中英混说、短句补全，训 1 遍 16 分钟，六套题都不比原版差，单句快一倍多。合并、转 GGUF、压成 Q4_K_M 后放回本机 Ollama 评测。",
+  "summaryEn": "LoRA on one A100 on the Explorer cluster for the local Qwen3.5 4B, trained only on pulling conditions out of one message; the data is built from the park and airport catalog with templates, and anything resembling an eval sentence is dropped. Version 1 data was too uniform: the model memorized the templates and lost 16 single-sentence cases. Version 2 added full dates, aliases, Traditional Chinese, mixed language and short replies, trained one epoch in 16 minutes, is no worse than the base model on all six suites and answers single sentences about twice as fast. It was merged, converted to GGUF, quantized to Q4_K_M and evaluated in Ollama on a laptop.",
+  "results": [
+    {
+      "suite": "hard-v3",
+      "model": "原版 / 第一版 / 第二版",
+      "score": "3·33、4·34、5·36（组·轮，/10·/50）"
+    },
+    {
+      "suite": "compare-v1",
+      "model": "原版 / 第一版 / 第二版",
+      "score": "24·44、25·46、27·48（组·轮，/30·/51）"
+    },
+    {
+      "suite": "单句四套（开发 · v1 · v2 · 各地叫法）",
+      "model": "原版 / 第一版 / 第二版",
+      "score": "25·37·70·17、21·32·65·15、25·38·70·17"
+    },
+    {
+      "suite": "单句每次中位",
+      "model": "原版 / 第二版",
+      "score": "2.3–8.9 s、约 1.2 s"
+    }
+  ]
 }
 ];

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -53,10 +54,14 @@ def inspect(args) -> None:
 
     model = load_model(args)
     kinds: Counter = Counter()
+    paths: Counter = Counter()
     for name, module in model.named_modules():
         if isinstance(module, torch.nn.Linear) or module.__class__.__name__.endswith("Linear4bit"):
             kinds[name.rsplit(".", 1)[-1]] += 1
-    print(json.dumps({"class": model.__class__.__name__, "linear_layers": dict(kinds.most_common())}, ensure_ascii=False, indent=2))
+            # 层号换成 *：看得出哪些在文字部分、哪些在视觉部分（多模态模型两边都有 q_proj 这类名字）
+            paths[re.sub(r"\.\d+\.", ".*.", name)] += 1
+    print(json.dumps({"class": model.__class__.__name__, "linear_layers": dict(kinds.most_common()),
+                      "paths": dict(sorted(paths.items()))}, ensure_ascii=False, indent=2))
 
 
 def encode(tokenizer, row: dict, max_len: int) -> dict | None:
@@ -104,19 +109,26 @@ def train(args) -> None:
     else:
         model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
-    lora = LoraConfig(r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM",
-                      target_modules=[name.strip() for name in args.targets.split(",") if name.strip()])
+    # "re:" 开头是正则（peft 按模块全名整个匹配），比如只挂文字部分：re:.*language_model.*\.(q_proj|k_proj|v_proj|o_proj)
+    targets = args.targets[3:] if args.targets.startswith("re:") else [name.strip() for name in args.targets.split(",") if name.strip()]
+    lora = LoraConfig(r=args.rank, lora_alpha=args.rank * 2, lora_dropout=0.05, task_type="CAUSAL_LM", target_modules=targets)
     model = get_peft_model(model, lora)
     model.print_trainable_parameters()
+    # 预热 3% 的步数，自己算：transformers 5 去掉了 warmup_ratio（12-09 在集群上碰到）
+    per_epoch = -(-len(train_set) // (args.batch * args.accum))
+    total = args.max_steps if args.max_steps > 0 else int(per_epoch * args.epochs)
     config = transformers.TrainingArguments(
         output_dir=str(args.out), per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
         learning_rate=args.lr, num_train_epochs=args.epochs, max_steps=args.max_steps, lr_scheduler_type="cosine",
-        warmup_ratio=0.03, bf16=True, logging_steps=10, eval_strategy="steps", eval_steps=args.save_steps,
+        warmup_steps=max(1, round(total * 0.03)), bf16=True, logging_steps=10, eval_strategy="steps", eval_steps=args.save_steps,
         save_strategy="steps", save_steps=args.save_steps, save_total_limit=3, report_to="none",
         gradient_checkpointing=True, remove_unused_columns=False)
     trainer = transformers.Trainer(model=model, args=config, train_dataset=train_set, eval_dataset=val_set,
                                    data_collator=collate(tokenizer.pad_token_id or tokenizer.eos_token_id))
     trainer.train(resume_from_checkpoint=True if args.resume else None)
+    import torch
+    if torch.cuda.is_available():
+        print(f"显存最高占用 {torch.cuda.max_memory_allocated() / 2**30:.1f} GiB（{torch.cuda.get_device_name(0)}）")
     model.save_pretrained(args.out / "adapter")
     tokenizer.save_pretrained(args.out / "adapter")
     manifest = json.loads((args.data / "manifest.json").read_text(encoding="utf-8")) if (args.data / "manifest.json").exists() else {}
@@ -133,7 +145,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("runs/qwen4-intake"))
     parser.add_argument("--inspect", action="store_true", help="只列出模型里的线性层名字和个数，不训练")
     parser.add_argument("--load-4bit", action="store_true", help="QLoRA：底座按 4-bit 加载（省显存，MoE 的专家层不一定支持）")
-    parser.add_argument("--targets", default=DEFAULT_TARGETS, help="LoRA 挂在哪些层（逗号分隔），先 --inspect 看名字")
+    parser.add_argument("--targets", default=DEFAULT_TARGETS, help="LoRA 挂在哪些层（逗号分隔；re: 开头是正则），先 --inspect 看名字")
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--epochs", type=float, default=2)
