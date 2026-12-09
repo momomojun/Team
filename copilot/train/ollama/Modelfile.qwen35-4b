@@ -1,0 +1,10 @@
+# Qwen3.5 4B 微调版的 Ollama 配置：模板、渲染器、采样参数照抄 Ollama 上的原版 qwen3.5:4b-q4_K_M（ollama show qwen3.5:4b-q4_K_M --modelfile），只换了 FROM。
+# fetch_and_eval.sh 会把 FROM 换成下载下来的文件；Qwen3.5 35B-A3B 的原版参数一样，也能用这份
+FROM ./qwen35-4b-intake-12519603-q4_k_m.gguf
+TEMPLATE {{ .Prompt }}
+RENDERER qwen3.5
+PARSER qwen3.5
+PARAMETER top_k 20
+PARAMETER top_p 0.95
+PARAMETER presence_penalty 1.5
+PARAMETER temperature 1
