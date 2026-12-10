@@ -1,0 +1,25 @@
+{
+  "base": "Qwen/Qwen4-35B-A3B",
+  "targets": "q_proj,k_proj,v_proj,o_proj,in_proj_qkv,in_proj_z,out_proj",
+  "rank": 16,
+  "lr": 0.0001,
+  "epochs": 1.0,
+  "load_4bit": false,
+  "data": {
+    "task": "intake",
+    "prompt": "intake/v1",
+    "prompt_sha": "79d3b5f861f0",
+    "seed": 12,
+    "train": 5700,
+    "val": 300,
+    "dropped": {
+      "duplicate": 712,
+      "looks_like_eval": 53
+    },
+    "eval_texts_checked": 703,
+    "sha256": {
+      "train.jsonl": "300afb519699e7cbad916ec069f2c30d9ed9078f8ee9b91e14aaa66c2d5810cf",
+      "val.jsonl": "e9987936a7d4bdfce444c079bcd5a1c0834ca83b05c60f1ebf5de18c7a33669d"
+    }
+  }
+}

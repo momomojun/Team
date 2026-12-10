@@ -1772,5 +1772,30 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "约 3.4 s、约 2.4 s"
     }
   ]
+},
+{
+  "date": "2026-12-09",
+  "titleZh": "在学校集群上微调 Qwen4 35B-A3B（只学 Intake，第二版数据）",
+  "titleEn": "Fine-tuning Qwen4 35B-A3B on the school cluster (Intake only, version 2 data)",
+  "kind": "models",
+  "summaryZh": "在 Explorer 的一张 H200 上给 bf16 的 Qwen4 35B-A3B 挂 LoRA（40 层都挂），用 #156 的第二版数据训 1 遍 56 分钟。不压缩、不放回 Ollama，在集群上用 Transformers + PEFT 比原版和微调版：单句四套 147/152 → 150/152，多对的是日期段、跨月、错别字后确认，没有变差的；去掉和训练数据撞短语的题是 130/134 → 132/134，题太少还说不上显著。回放 Jun 的录音，集群上的打分和行程引擎分数一模一样。多轮的 hard-v3、compare-v1 还没跑完：PyTorch 的 cuDNN 注意力每遇到新长度就在 CPU 上忙将近 1 秒，正在换掉。",
+  "summaryEn": "LoRA on all 40 layers of the bf16 Qwen4 35B-A3B on one H200 on Explorer, trained one epoch on the #156 version 2 data in 56 minutes. No quantization and no Ollama: base and fine-tuned were compared on the cluster with Transformers + PEFT. The four single-sentence suites went from 147/152 to 150/152 (better on date ranges, ranges across months and a confirmation after a typo, no regressions); without cases that share phrases with the training data, 130/134 to 132/134, too few cases to call significant. Replaying Jun's recordings on the cluster reproduced his scores exactly. The multi-turn hard-v3 and compare-v1 runs are not done: PyTorch's cuDNN attention spends almost a second on the CPU for every new sequence length, and is being switched off.",
+  "results": [
+    {
+      "suite": "单句四套（开发 · v1 · v2 · 各地叫法）",
+      "model": "Ollama 原版 / HF 原版 / HF 微调版",
+      "score": "24·38·68·16、24·38·68·17、25·38·70·17"
+    },
+    {
+      "suite": "单句四套，去掉撞短语的题",
+      "model": "HF 原版 / HF 微调版",
+      "score": "130/134、132/134"
+    },
+    {
+      "suite": "CPU 预检（回放 Jun 的 Qwen4 录音）",
+      "model": "hard-v3 / compare-v1",
+      "score": "3/10·34/50、28/30·49/51（和 Jun 记的一样）"
+    }
+  ]
 }
 ];

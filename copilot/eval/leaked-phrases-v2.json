@@ -1,0 +1,110 @@
+{
+ "dataset": "PR #156 V2 (make_data.py seed 12, train.jsonl sha256 300afb51…)",
+ "method": "template constants + party/preferences/duration/dates label spans from train.jsonl, found verbatim (normalize + lowercase) inside an eval user utterance; dates and trip lengths (digits, month names, number words, holidays) excluded as ordinary vocabulary",
+ "phrases": [
+  {
+   "phrase": "節奏適中",
+   "train_rows": 65
+  },
+  {
+   "phrase": "輕鬆一點",
+   "train_rows": 62
+  },
+  {
+   "phrase": "normal pace",
+   "train_rows": 86
+  },
+  {
+   "phrase": "輕鬆點",
+   "train_rows": 77
+  },
+  {
+   "phrase": "带孩子",
+   "train_rows": 68
+  },
+  {
+   "phrase": "带爸妈",
+   "train_rows": 68
+  },
+  {
+   "phrase": "nothing too packed",
+   "train_rows": 109
+  },
+  {
+   "phrase": "keep it easy",
+   "train_rows": 104
+  },
+  {
+   "phrase": "relaxed pace",
+   "train_rows": 103
+  },
+  {
+   "phrase": "see as much as possible",
+   "train_rows": 103
+  },
+  {
+   "phrase": "慢慢玩",
+   "train_rows": 72
+  },
+  {
+   "phrase": "紧凑一点",
+   "train_rows": 72
+  },
+  {
+   "phrase": "每天別開太久的車",
+   "train_rows": 66
+  },
+  {
+   "phrase": "想露營",
+   "train_rows": 65
+  },
+  {
+   "phrase": "推着婴儿车",
+   "train_rows": 61
+  },
+  {
+   "phrase": "不带老人",
+   "train_rows": 52
+  },
+  {
+   "phrase": "不想走太多路",
+   "train_rows": 51
+  },
+  {
+   "phrase": "里面有信号吗",
+   "train_rows": 1
+  },
+  {
+   "phrase": "门票多少钱",
+   "train_rows": 1
+  },
+  {
+   "phrase": "我们两个人，",
+   "train_rows": 405
+  },
+  {
+   "phrase": "we'd like an Airbnb",
+   "train_rows": 104
+  },
+  {
+   "phrase": "nothing too crazy",
+   "train_rows": 100
+  },
+  {
+   "phrase": "my wife uses a wheelchair",
+   "train_rows": 79
+  },
+  {
+   "phrase": "厕所好找吗",
+   "train_rows": 1
+  },
+  {
+   "phrase": "能带狗吗",
+   "train_rows": 1
+  },
+  {
+   "phrase": "好的谢谢",
+   "train_rows": 0
+  }
+ ]
+}
