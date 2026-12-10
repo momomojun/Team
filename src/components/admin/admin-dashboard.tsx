@@ -257,6 +257,7 @@ const TEXT = {
     chartNeeds: "追问",
     chartError: "出错",
     chartCost: "柱子上的数字是那天的花费",
+    utcDays: "按 UTC 日期分天（和 Copilot 的日志一样）",
     usage: "模型用量",
     usageNote: "按真正回答的那个模型算；前一个模型出错、换到它的，算在“换来的”里",
     usageHead: ["模型", "调用", "换来的", "出错", "输入 token", "输出 token", "思考 token", "花费"],
@@ -271,7 +272,7 @@ const TEXT = {
       list: "估算花费",
       listSub: "免费档按它付费档的价、本机按电费（250 瓦、每度 $0.17）、没有付费版的按同类模型估",
       head: ["模型", "调用", "聊天", "读公告", "评测", "裁判", "输入 token", "输出 token", "实际付的", "估算花费"],
-      quota: "今天的免费额度",
+      quota: "今天（UTC）的免费额度",
       quotaHead: ["哪一家", "今天的调用", "上限", "今天的 token", "上限", "说明"],
       none: "—",
       unknownLimit: "看说明",
@@ -402,6 +403,7 @@ const TEXT = {
     chartNeeds: "Follow-up",
     chartError: "Error",
     chartCost: "the number above each bar is that day's cost",
+    utcDays: "days are UTC dates, as in the Copilot logs",
     usage: "Model usage",
     usageNote: "Counted for the model that actually answered; calls it took over after an earlier model failed are under \"fallback\"",
     usageHead: ["Model", "Calls", "Fallback", "Errors", "Input tokens", "Output tokens", "Thinking tokens", "Cost"],
@@ -416,7 +418,7 @@ const TEXT = {
       list: "Estimated cost",
       listSub: "free tiers at their paid-tier price, the local model at its electricity cost (250 W, $0.17/kWh), models with no paid version at a similar model's price",
       head: ["Model", "Calls", "Chat", "Alerts", "Evals", "Judge", "Input tokens", "Output tokens", "Paid", "Estimated"],
-      quota: "Today's free quota",
+      quota: "Today's free quota (UTC)",
       quotaHead: ["Provider", "Calls today", "Limit", "Tokens today", "Limit", "Notes"],
       none: "—",
       unknownLimit: "see notes",
@@ -515,19 +517,26 @@ function Figure({ label, value, sub, warn }: { label: string; value: string; sub
   );
 }
 
-/** 选的这段时间里每一天（没有日志的天是空的） */
-function fillDays(daily: Day[], period: number): Day[] {
+/**
+ * 往前数 back 天的 UTC 日期 YYYY-MM-DD。Copilot 的运行日志按 UTC 分天（monitor.py 的 runs/<UTC 日期>.jsonl），
+ * Modal 和 GitHub Actions 上的计费总账也是 UTC；原来按浏览器当地的日期算，美国晚上打开时 UTC 已经是第二天，
+ * 今天的对话画不进图、今天的免费额度也算成 0（12-09）
+ */
+const utcDay = (back = 0) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * 选的这段时间里每一天（UTC，没有日志的天是空的）。花费用 usage.days（估算花费，免费档按付费档的价，和上面的“花费”一样）：
+ * 0.7.4 以前的服务 daily 里的 cost 只算实际付的钱，免费档都是 0，柱子上一直不显示花费（12-09）
+ */
+function fillDays(daily: Day[], period: number, costs: Record<string, number> = {}): Day[] {
   const byDay = new Map(daily.map((day) => [day.day, day]));
-  const today = new Date();
   return Array.from({ length: period }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (period - 1 - index));
-    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    return (
-      byDay.get(key) ?? {
-        day: key, turns: 0, sessions: 0, planned: 0, needs_input: 0, error: 0, median_latency_ms: null,
-        calls: 0, call_errors: 0, fallbacks: 0, tokens: 0, cost: 0, unpriced: 0,
-      }
-    );
+    const key = utcDay(period - 1 - index);
+    const day = byDay.get(key) ?? {
+      day: key, turns: 0, sessions: 0, planned: 0, needs_input: 0, error: 0, median_latency_ms: null,
+      calls: 0, call_errors: 0, fallbacks: 0, tokens: 0, cost: 0, unpriced: 0,
+    };
+    return costs[key] != null ? { ...day, cost: costs[key] } : day;
   });
 }
 
@@ -597,9 +606,6 @@ function Table({ head, rows, align }: { head: string[]; rows: React.ReactNode[][
 
 const flag = (value: number) => <span className={value ? "text-clay-700" : "text-mute"}>{value}</span>;
 
-/** 本地日期 YYYY-MM-DD（总账按机器当地的日子记） */
-const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-
 type BillingKey = "calls" | "prompt_tokens" | "output_tokens" | "thinking_tokens" | "estimated" | "cost" | "unpriced" | "list_cost" | "unlisted";
 const BILLING_KEYS: BillingKey[] = ["calls", "prompt_tokens", "output_tokens", "thinking_tokens", "estimated", "cost", "unpriced", "list_cost", "unlisted"];
 
@@ -610,10 +616,9 @@ const BILLING_KEYS: BillingKey[] = ["calls", "prompt_tokens", "output_tokens", "
 function BillingSection({ local, nightly, machines, days, t }: { local?: Billing; nightly?: Billing | null; machines?: Machines | null; days: number; t: AdminText }) {
   const b = t.billing;
   const { money, clock } = makeFormat(t);
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  const sinceDay = isoDay(since);
-  const today = isoDay(new Date());
+  // 总账按记账那台机器当地的日子分：Modal、GitHub Actions 上是 UTC，和运行日志一样按 UTC 比
+  const sinceDay = utcDay(days - 1);
+  const today = utcDay();
   // 发到 GitHub 的本机总账：开着的就是这台机器的，用服务里的（更新），不重复算
   const published = Object.entries(machines ?? {}).filter(([id]) => id !== local?.machine);
   const updated = published.map(([, item]) => item.updated).sort().at(-1) ?? null;
@@ -913,8 +918,8 @@ export function AdminDashboard({ lang = "zh", locale = "zh-Hans" }: { lang?: Adm
             <Figure label={t.cost} value={money(cost, unpriced)} sub={unpriced ? t.costUnpriced(unpriced) : t.costFree} />
           </div>
 
-          <Section title={t.daily} note={stats.days === 1 ? t.today : t.lastDays(stats.days)}>
-            {stats.daily.length ? <DailyChart days={fillDays(stats.daily, stats.days)} t={t} /> : <p className="mt-4 text-sm text-mute">{t.noLogs}</p>}
+          <Section title={t.daily} note={`${stats.days === 1 ? t.today : t.lastDays(stats.days)}${t.sep}${t.utcDays}`}>
+            {stats.daily.length ? <DailyChart days={fillDays(stats.daily, stats.days, stats.usage.days)} t={t} /> : <p className="mt-4 text-sm text-mute">{t.noLogs}</p>}
           </Section>
 
           <Section title={t.usage} note={t.usageNote}>
