@@ -1,4 +1,4 @@
-# 12-09：后台每天按 UTC 分天、柱子上显示花费（分支 `fix/admin-utc-days`）
+# 12-09：后台每天按 UTC 分天、柱子上显示花费（分支 `fix/admin-utc-days`，PR #160）
 
 - 为什么做：线上后台在美国晚上打开时，“每天”的图里没有今天（UTC 已经是第二天）的对话，“今天的免费额度”也少算（Gemini 实际 31 次，显示 9 次）；柱子上方的花费一直不显示。
 - 时区：Copilot 的运行日志按 UTC 分天（`monitor.py` 的 `runs/<UTC 日期>.jsonl`），Modal 和 GitHub Actions 上的计费总账也是 UTC，后台原来按浏览器当地的日期算。改成按 UTC（`admin-dashboard.tsx` 的 `utcDay`），图表说明和额度标题写明“UTC”。本机跑的 Copilot 总账按当地日期记，这部分还可能差几个小时。
