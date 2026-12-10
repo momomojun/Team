@@ -101,9 +101,20 @@ def test_monitor_daily_and_recent_for_the_admin_page(tmp_path):
     [day] = monitor.daily(loaded)
     assert (day["day"], day["turns"], day["planned"], day["needs_input"]) == (today, 2, 1, 1)
     assert (day["calls"], day["call_errors"], day["fallbacks"], day["tokens"]) == (1, 1, 1, 110)
+    # 每天的花费和 usage() 的 days 一样是估算花费，免费档也不写 0
+    assert abs(day["cost"] - monitor.usage(loaded)["days"][today]) < 1e-12 and day["cost"] > 0
     newest, oldest = monitor.recent(loaded)
     assert newest["status"] == "needs_input" and oldest["fallback"] and oldest["models"] == ["gpt-4.1-mini"]
     assert len(oldest["message"]) == 120
+
+
+def test_monitor_daily_cost_counts_free_tier_models(tmp_path):
+    today = dt.date.today().isoformat()
+    calls = [{"task": "intake", "model": "gemini-3.5-flash-lite", "prompt_tokens": 800, "output_tokens": 40}]
+    (tmp_path / f"{today}.jsonl").write_text(json.dumps(row("a", "planned", calls=calls)) + "\n", encoding="utf-8")
+    [day] = monitor.daily(monitor.load(7, tmp_path))
+    # 免费档也按付费档的价估，不是 0：800 × 0.30 + 40 × 2.50，每百万 token
+    assert abs(day["cost"] - 0.00034) < 1e-12 and day["unpriced"] == 0
 
 
 def test_monitor_without_logs(tmp_path):

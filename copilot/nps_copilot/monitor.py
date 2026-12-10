@@ -317,7 +317,9 @@ def daily(rows: list[dict]) -> list[dict]:
         statuses = [item.get("status") for item in items]
         latencies = [item["latency_ms"] for item in items if isinstance(item.get("latency_ms"), (int, float))]
         calls = [call for item in items for call in item.get("calls") or []]
-        costs = [call_cost(call) for call in calls if not call.get("error")]
+        # 和 usage() 一样按估算花费（免费档按付费档的价）：原来用 call_cost，免费档都是 0，后台柱子上的花费一直不显示（12-09）
+        costs = [estimate_cost({**call, "at": call.get("at") or item.get("at")})
+                 for item in items for call in item.get("calls") or [] if not call.get("error")]
         out.append({
             "day": day, "turns": len(items), "sessions": len({item.get("session") for item in items}),
             "planned": statuses.count("planned"), "needs_input": statuses.count("needs_input"), "error": statuses.count("error"),
