@@ -1684,6 +1684,61 @@ export const EVAL_ROUNDS: EvalRound[] = [
   ]
 },
 {
+  "date": "2026-12-04",
+  "titleZh": "每一步用哪个模型：成本、质量、速度一起比",
+  "titleEn": "Which model for each step: cost, quality and speed together",
+  "kind": "models",
+  "summaryZh": "Copilot 的 7 步（调度员、摘条件、回答问题、search agent、规划、审查、写说明）可以各配一个模型（COPILOT_STEP_MODELS）。在 soft-v1 的 30 道软要求题上比了全用一个模型、本机和云端混着用、只用云端几种配法。调度员和摘条件占了约七成的调用，交给本机 4B 能省四到五成的钱；线上的 Modal 没有本机模型，只能选纯云端的配法，其中“前门 Gemini、规划和审查 DeepSeek”准确率不变（28/30）、最慢的 5% 从 7.9 秒降到 3.7 秒。",
+  "summaryEn": "Each of the Copilot's 7 steps (dispatcher, intake, Q&A, search agent, planner, reviewer, writer) can use its own model (COPILOT_STEP_MODELS). On the 30 soft-wish cases of soft-v1 we compared one model for everything, local and cloud mixes, and cloud-only routes. The dispatcher and intake make about 70% of the calls, so giving them to the local 4B cuts cost by 40–55%. Modal in production has no local model, so only cloud routes apply; \"Gemini at the front door, DeepSeek for planning and review\" kept 28/30 and cut the slowest 5% from 7.9 s to 3.7 s.",
+  "results": [
+    {
+      "suite": "soft-v1 全用一个模型",
+      "model": "本机 4B / 本机 35B / Gemini / DeepSeek",
+      "score": "27、29、28、28（/30）"
+    },
+    {
+      "suite": "soft-v1 本机 + 云端混用（A / B / C）",
+      "model": "4B 或 Gemini 管前门，Gemini 或 35B 管规划",
+      "score": "28、29、29（/30）"
+    },
+    {
+      "suite": "soft-v1 纯云端（D / E，线上能用）",
+      "model": "DeepSeek / Gemini 互换",
+      "score": "28、28（/30），E 的 P95 3.7 s"
+    },
+    {
+      "suite": "每千次行程成本",
+      "model": "全用 Gemini → 混用 A",
+      "score": "$1.27 → $0.58"
+    }
+  ]
+},
+{
+  "date": "2026-12-06",
+  "titleZh": "100 道盲测题（blind-v1），跑之前锁住",
+  "titleEn": "100 blind cases (blind-v1), locked before the first run",
+  "kind": "intake",
+  "summaryZh": "live-v1 看过失败再复跑，题目算是漏了。新写 100 道没见过的单轮、多轮题（70 座公园、同名机场、无障碍和小孩、天数晚数、相对日期、繁简港台英文、提示词注入），跑之前把每道题的哈希锁住，跑完不为它改代码。DeepSeek 83/100、Gemini 82/100，能排的都排出来了（78/78）。暴露的短板：英文缩写月份 Sept 和“圣诞节”“国庆节”认不出、同名城市（两个波特兰）和机场别名追问太多、“不想去大峡谷”Gemini 没排除；注入题两个模型都没被带偏。",
+  "summaryEn": "live-v1 had been re-run after looking at its failures, so it was no longer unseen. 100 new single- and multi-turn cases were written (70 parks, same-name airports, accessibility and kids, days vs nights, relative dates, Simplified/Traditional/HK/TW/English, prompt injection), each case's hash was locked before any model ran, and no code was changed for them afterwards. DeepSeek scored 83/100 and Gemini 82/100, and every plannable case produced a trip (78/78). Weak spots: the abbreviation \"Sept\" and holidays like Christmas or National Day, too many follow-up questions for same-name cities (two Portlands) and airport aliases, and Gemini keeping the Grand Canyon after \"I don't want the Grand Canyon\"; neither model was led astray by the injection cases.",
+  "results": [
+    {
+      "suite": "blind-v1（100 道）",
+      "model": "DeepSeek Flash",
+      "score": "83/100，追问类型 99%，中位 0.6 s"
+    },
+    {
+      "suite": "blind-v1（100 道）",
+      "model": "Gemini 3.5 Flash Lite",
+      "score": "82/100，追问类型 99%，中位 0.8 s"
+    },
+    {
+      "suite": "能排的排出行程",
+      "model": "两个模型",
+      "score": "78/78"
+    }
+  ]
+},
+{
   "date": "2026-12-07",
   "titleZh": "难的长对话：修代码前后三个模型对照",
   "titleEn": "Hard long conversations: three models before and after the fixes",
@@ -1830,6 +1885,46 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "suite": "CPU 预检（回放 Jun 的 Qwen4 录音）",
       "model": "hard-v3 / compare-v1",
       "score": "3/10·34/50、28/30·49/51（和 Jun 记的一样）"
+    }
+  ]
+},
+{
+  "date": "2026-12-10",
+  "titleZh": "OpenRouter 的两个免费模型：Muse Ember 1.1 对照 Nemotron",
+  "titleEn": "Two free OpenRouter models: Muse Ember 1.1 vs Nemotron",
+  "kind": "models",
+  "summaryZh": "OpenRouter 新出了免费的 Muse Ember 1.1，拿它和线上第二个模型 Nemotron 3.5 Super 比，题目是微调三个模型用的六套，代码不动、真模型跑。准确率差不多：单句四套 149/152 对 148/152，hard-v3 都是 31/50（Muse 有 2 段全对），compare-v1 Nemotron 多对 2 段（28 对 26）。速度差很多：Muse 单句约 2 秒、多轮每轮 10.5 秒，Nemotron 要 8–12 秒和 40 秒，最慢一次 70 秒。Muse 爱多说原话里没有的东西（compare-v1 被拦下 10 次）。两个都错的地方和 12-08 四个模型一样，是资料和代码。结论：Muse 适合当 OpenRouter 那一格，Nemotron 留在后面；线上顺序这次没改。",
+  "summaryEn": "OpenRouter released a free Muse Ember 1.1; we compared it with Nemotron 3.5 Super, the second model in production, on the six suites used for fine-tuning, with the code unchanged and live calls. Accuracy is close: 149/152 vs 148/152 on the four single-sentence suites, 31/50 each on hard-v3 (Muse got 2 conversations fully right), and Nemotron 2 more on compare-v1 (28 vs 26). Speed is not: Muse takes about 2 s per single sentence and 10.5 s per multi-turn turn, Nemotron 8–12 s and 40 s, 70 s at worst. Muse adds things the user never said more often (10 caught on compare-v1). The misses both share match the four models of Dec 8 and need data and code fixes. Muse suits the OpenRouter slot with Nemotron kept behind it; the production order was not changed this time.",
+  "results": [
+    {
+      "suite": "intake-v1 · holdout-v1 · holdout-v2 · regional-v1",
+      "model": "Muse Ember 1.1",
+      "score": "25 · 38 · 70 · 16（/25 · /40 · /70 · /17）"
+    },
+    {
+      "suite": "intake-v1 · holdout-v1 · holdout-v2 · regional-v1",
+      "model": "Nemotron 3.5 Super",
+      "score": "24 · 37 · 70 · 17"
+    },
+    {
+      "suite": "hard-v3（组·轮）",
+      "model": "Muse / Nemotron",
+      "score": "2/10·31、0/10·31（/50）"
+    },
+    {
+      "suite": "compare-v1（组·轮）",
+      "model": "Muse / Nemotron",
+      "score": "26·47、28·49（/30·/51）"
+    },
+    {
+      "suite": "多轮每轮中位",
+      "model": "Muse / Nemotron",
+      "score": "10.5 s、40.7 s"
+    },
+    {
+      "suite": "同一套题以前的成绩（hard-v3 轮 · compare-v1 组）",
+      "model": "Gemini / Qwen3.5 35B 微调后 / Qwen4 35B",
+      "score": "32·26、38·28、34·28"
     }
   ]
 }
