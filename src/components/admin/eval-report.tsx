@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import type { AdminLang } from "./architecture-diagram";
-import { EVAL_ROUNDS, GATES, KIND_LABEL, MODEL_MATRIX, SOFT, TEST_LAYERS, type EvalKind } from "@/data/eval-history";
+import { EVAL_ROUNDS, FINETUNE, GATES, KIND_LABEL, MODEL_MATRIX, SOFT, TEST_LAYERS, type EvalKind } from "@/data/eval-history";
 
 const TEXT = {
   zh: {
@@ -28,6 +28,12 @@ const TEXT = {
     models: "本机模型对照",
     modelsNote: "同一套题换模型跑：Qwen3.5 4B（原来的）、Qwen3.5 35B-A3B（现在默认）、gpt-oss 20B；粗体是这一行最好的",
     suite: "评测组",
+    finetune: "在学校集群上微调本机模型",
+    finetuneNote: "12-09，三个模型一个一个训：同一份训练数据，只学 Intake（从一句话里摘条件），LoRA。每格是“原版 → 微调后”，绿色是变好的",
+    ftGpu: "训练",
+    ftParams: "训练的参数",
+    ftEval: "怎么评测",
+    notRun: "没测",
     gates: "门禁：每个 PR 都跑",
     gatesNote: "回放录好的回答，不调模型：多数组是本机 Qwen3.5 4B 录的，找资料、search agent、真实说法三组是 Gemini（线上模型）录的；低于基线不能合并",
     thisRun: "现在",
@@ -58,6 +64,12 @@ const TEXT = {
     models: "Local models compared",
     modelsNote: "The same suites on Qwen3.5 4B (before), Qwen3.5 35B-A3B (now the default) and gpt-oss 20B; bold is the best in each row",
     suite: "Suite",
+    finetune: "Fine-tuning the local models on the school cluster",
+    finetuneNote: "12-09, three models trained one at a time on the same data, Intake only (pulling conditions out of one message), with LoRA. Each cell is “base → fine-tuned”; green means better",
+    ftGpu: "Training",
+    ftParams: "Trained parameters",
+    ftEval: "How it was evaluated",
+    notRun: "not run",
     gates: "Gates: run on every PR",
     gatesNote: "Replays recorded answers, no model calls: most suites were recorded with local Qwen3.5 4B, while retrieval, the search agent and real phrasing were recorded with Gemini (the production model); anything below baseline blocks the merge",
     thisRun: "Now",
@@ -97,6 +109,17 @@ function Bar({ label, passed, total, tone, sub }: { label: string; passed: numbe
       {sub && <span className="col-span-3 -mt-1 pl-[9.25rem] text-[11px] text-mute">{sub}</span>}
     </div>
   );
+}
+
+/** 微调表的一格比原版好不好：“3·33”这种先比组再比轮，耗时取区间的第一个数 */
+function improved(before: string, after: string | null, better: "higher" | "lower"): boolean {
+  if (after === null) return false;
+  const nums = (text: string) => text.split("·").map((part) => Number.parseFloat(part));
+  const [a, b] = [nums(before), nums(after)];
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] !== b[i]) return better === "higher" ? b[i] > a[i] : b[i] < a[i];
+  }
+  return false;
 }
 
 /** “25/25”“0.755”“82%”这类成绩换成可比的数（越大越好）；比不了的是 null */
@@ -204,6 +227,63 @@ export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }
           </table>
         </div>
         <p className="mt-3 text-[11px] leading-5 text-mute">{zh ? MODEL_MATRIX.speedZh : MODEL_MATRIX.speedEn}</p>
+      </Section>
+
+      <Section title={t.finetune} note={t.finetuneNote}>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line">
+                <th className="eyebrow py-2.5 pr-4 text-left font-normal text-mute">{t.suite}</th>
+                {FINETUNE.models.map((model) => (
+                  <th key={model.name} className="py-2.5 pr-4 text-right font-normal whitespace-nowrap">
+                    <span className="eyebrow text-mute">{model.name}</span>
+                    <a href={`https://github.com/momomojun/Team/pull/${model.pr}`} className="ml-2 text-[11px] text-mute underline-offset-2 hover:text-ink hover:underline">
+                      #{model.pr}
+                    </a>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {([
+                [t.ftGpu, (m: (typeof FINETUNE.models)[number]) => (zh ? m.gpuZh : m.gpuEn)],
+                [t.ftParams, (m: (typeof FINETUNE.models)[number]) => (zh ? m.paramsZh : m.paramsEn)],
+                [t.ftEval, (m: (typeof FINETUNE.models)[number]) => (zh ? m.evalZh : m.evalEn)],
+              ] as const).map(([label, pick]) => (
+                <tr key={label} className="border-b border-line/60 text-[12.5px] text-mute">
+                  <td className="py-2 pr-4">{label}</td>
+                  {FINETUNE.models.map((model) => (
+                    <td key={model.name} className="py-2 pr-4 text-right">
+                      {pick(model)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              {FINETUNE.rows.map((row) => (
+                <tr key={row.suiteEn} className="border-b border-line/60">
+                  <td className="py-2 pr-4 text-ink-soft">{zh ? row.suiteZh : row.suiteEn}</td>
+                  {row.cells.map(([before, after], index) => (
+                    <td key={index} className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">
+                      <span className="text-mute">{before}</span>
+                      <span className="mx-1.5 text-mute">→</span>
+                      {after === null ? (
+                        <span className="text-mute">{t.notRun}</span>
+                      ) : (
+                        <span className={improved(before, after, row.better) ? "font-semibold text-pine-600" : ""}>{after}</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ul className="mt-4 max-w-4xl list-disc space-y-1.5 pl-5 text-[12.5px] leading-6 text-ink-soft">
+          {(zh ? FINETUNE.notesZh : FINETUNE.notesEn).map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       </Section>
 
       <Section title={t.gates} note={t.gatesNote}>
