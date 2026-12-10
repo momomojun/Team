@@ -15,7 +15,8 @@ const OUTPUT = new URL("../src/data/us-map.generated.ts", import.meta.url);
 const PIECES_OUTPUT = new URL("../src/data/us-map-pieces.generated.ts", import.meta.url);
 const USER_AGENT = "nps-guide/0.1 (trip planner; https://github.com/momomojun/Team)";
 const WIDTH = 1000;
-const HEIGHT = 620;
+// 本土的框只有 612 高（按州界算缩放），下面多留一条海面：干龟在佛罗里达群岛西南的海上，比州界还往南，圆点要能完整画出来
+const HEIGHT = 636;
 
 const meanLon = (ring) => ring.reduce((sum, [lon]) => sum + lon, 0) / ring.length;
 const meanLat = (ring) => ring.reduce((sum, [, lat]) => sum + lat, 0) / ring.length;
@@ -27,7 +28,7 @@ const meanLat = (ring) => ring.reduce((sum, [, lat]) => sum + lat, 0) / ring.len
 const PIECES = {
   lower48: {
     projection: { lon0: -96, lat0: 37.5, lat1: 29.5, lat2: 45.5 },
-    box: [4, 4, WIDTH - 8, HEIGHT - 8],
+    box: [4, 4, WIDTH - 8, 612],
     tolerance: 0.45,
   },
   alaska: {

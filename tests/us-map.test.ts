@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parks } from "@/data/parks";
-import { usMapPieces } from "@/data/us-map-pieces.generated";
+import { US_MAP_HEIGHT, US_MAP_WIDTH } from "@/data/us-map-pieces.generated";
 import { usMapStates } from "@/data/us-map.generated";
 import { parkPoint, parkStates, pieceOfState, US_STATES } from "@/lib/us-map";
 
@@ -13,7 +13,7 @@ test("页头地图：每个州和领地都有州界，代码和名字表一一�
   }
 });
 
-test("页头地图：网站上美国的每座公园都对上了州，圆点落在它那一块里", () => {
+test("页头地图：网站上美国的每座公园都对上了州，圆点完整画在图里", () => {
   for (const park of parks) {
     const states = parkStates(park.code);
     if (park.country === "CA") {
@@ -22,9 +22,10 @@ test("页头地图：网站上美国的每座公园都对上了州，圆点落�
     }
     assert.ok(states.length > 0, `${park.code} 没对上州：national-parks.ts 的 page、statesZh 或 SITE_STATES`);
     for (const code of states) assert.ok(US_STATES[code], `${park.code} 的州 ${code} 不在表里`);
+    // 整个圆点（半径 7，点中时 9）都要画在图里：干龟在州界外的海上，不能按州界的框查（12-09 CI 抓到它被图的下边切掉一半）
     const [x, y] = parkPoint(park, states)!;
-    const [bx, by, bw, bh] = usMapPieces[pieceOfState(states[0])].box;
-    assert.ok(x >= bx && x <= bx + bw && y >= by && y <= by + bh, `${park.code} 的圆点 (${x}, ${y}) 不在地图里`);
+    const r = 9;
+    assert.ok(x >= r && x <= US_MAP_WIDTH - r && y >= r && y <= US_MAP_HEIGHT - r, `${park.code} 的圆点 (${x}, ${y}) 有一部分画在图外`);
   }
 });
 
