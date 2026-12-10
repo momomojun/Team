@@ -4,7 +4,7 @@
 
 **English summary.** This repository (`momomojun/Team`) is the CSYE 7374 (LLMOps, Fall 2026) team project of Jun Zhai, Tianyue Chen and Huiling Fu. It builds on **NPS Guide**, a Chinese-language U.S. national park trip planner that Jun Zhai built before the course (copied from `momomojun/NPS-guide` at commit `4590c45`, without history). The course work adds **NPS Guide Copilot**, an LLM layer that understands trip requests, answers questions from the site's own data and explains plans while the deterministic engine does the planning, plus the LLMOps pipeline around it. As of 2026-11-23: the site covers all 64 U.S. national parks (987 sights) and is live on Vercel; the Copilot runs on Modal (staging and production) behind the trip page's chat box, with a dispatcher, a search agent for questions, and a planning agent plus review agent that negotiate soft wishes with the engine (on by default; soft-wish eval: dispatcher 7/30, multi-agent 27–29/30; 20 control cases with nothing invented); free cloud models first with fallbacks, local Qwen3.5 35B-A3B as the last resort; ten replay eval gates on every PR; data, prompt and code versions on every answer; tag-driven releases up to `copilot-v0.7.0`. Every requirement and promise, with what's still open, is tracked in [GOALS.md](GOALS.md). Next: the Dec 10 demo, the final report and weekly scrums.
 
-## 现状（2026-12-04）
+## 现状（2026-12-09）
 
 | 部分 | 状态 |
 |---|---|
@@ -13,7 +13,7 @@
 | 线上部署 | Modal 上两个环境：staging（合进 main 自动部署，配 Vercel Preview）、正式（发版才部署，配 Vercel Production）；口令 + 限流；正式环境 https://momomojun--nps-copilot-web.us-east.modal.run |
 | CI/CD | PR 上 3 项必需检查（网站、Copilot 测试 + 十一组回放门禁 + 反馈回归门禁、镜像冒烟），成绩表贴到 PR；`copilot-v*` tag 发版到 GHCR、建 Release、部署 Modal 正式环境。已发到 [`copilot-v0.7.4`](https://github.com/momomojun/Team/releases/tag/copilot-v0.7.4)（12-04）；提示词回滚、换镜像回滚都演示过 |
 | 版本和追溯 | 每个回答记下代码版本、提示词版本（hash）、数据版本（网站数据、资料、各地叫法的 sha256）和提交号；镜像 tag 带这三样，Pydantic 启动校验数据快照 |
-| 评测 | 十一组回放门禁 + `feedback-v1.jsonl` 反馈回归测试；软要求 `soft-v1` 30 题、对照题 `soft-v2` 20 题；行程引擎对照 73 条真实行程、110 条按论文方法打分；回归注入（9/9 拦截）、漂移、故障、混沌测试、LLM 打分；四个模型与规划 A/B/C 全套对照。成绩在 [RESULTS.md](../copilot/eval/RESULTS.md)，后台 `/zh-Hans/admin/evals` 画成对比 |
+| 评测 | 十一组回放门禁 + `feedback-v1.jsonl` 反馈回归测试；软要求 `soft-v1` 30 题、对照题 `soft-v2` 20 题；行程引擎对照 73 条真实行程、110 条按论文方法打分；回归注入（9/9 拦截）、漂移、故障、混沌测试、LLM 打分；四个模型与规划 A/B/C 全套对照；100 题未泄露盲测集 `blind-v1`（12-06）；普通人的长对话 hard-v2、hard-v3 和中英对照 compare-v1（12-07、12-08）；在学校集群上微调了三个本机模型（Qwen3.5 4B、Qwen3.5 35B-A3B、Qwen4 35B-A3B，只学 Intake，12-09），都不比原版差、更快。成绩在 [RESULTS.md](../copilot/eval/RESULTS.md)，后台 `/zh-Hans/admin/evals` 画成对比（微调另有一张三个模型的对比表） |
 | 实时数据 | 每晚读 NPS 公告（模型提取关闭）、NPS 道路事件（WZDx），发到 `data/alerts-live`；两周内出发的行程网站和 Copilot 都不排关了的景点；新的关闭由模型提议到单条滚动 Issue、人来批 |
 | 监控 | 后台 `/zh-Hans/admin`（英文 `/en/admin`）：技术栈、五张架构图（含轮数/超时/限流边界）、对话和排行程比例、每个模型的调用和花费、计费总账、每晚读公告、最近几轮、用户反馈面板 |
 | 仓库 | `main` 受保护（必须走 PR、3 项检查通过）；协作者 JadenChen10（Tianyue Chen）、huilingfu95-source（Huiling Fu） |
@@ -27,11 +27,11 @@
 
 ## 下一步
 
-所有要求和承诺的完成情况、还没完成的完整清单见 [GOALS.md](GOALS.md)；这里只写接下来按什么顺序做（距离 12 月 10 日项目演示只剩 6 天）。
+所有要求和承诺的完成情况、还没完成的完整清单见 [GOALS.md](GOALS.md)；这里只写接下来按什么顺序做（12 月 10 日项目演示）。
 
 1. ~~**确认 copilot-v0.7.4 上线、补齐 P0 文档与周报**~~（12-04 做完）：`copilot-v0.7.4` 已发版上线，11-05 至 12-03 五周周报已补齐到 `docs/scrum/`，[ADR.md](ADR.md) 与 [DEMO.md](DEMO.md) 已就绪，反馈回归门禁 `feedback-v1.jsonl` 已接入 `pytest`。
 2. ~~**P1 核心 LLMOps 加分项**~~（12-04 做完）：`monitor.py` 已上线 `check_slo` 阈值检查与 `.github/workflows/slo-monitor.yml` 每日自动告警闭环；`team.py` 已拆入 `graph.py` 一级 LangGraph 节点（含 `plan_trip ↔ team_review` 循环边与 SQLite 检查点）；`eval/routing.py` 完成 `COPILOT_STEP_MODELS` 6 组模型路由成本–质量对照实验（见 [RESULTS.md](../copilot/eval/RESULTS.md)）。
-3. **P2 EvalOps 与运维深化（演示前）**：12 月 8 日前后用线上 Gemini 重跑 `live-v1` 与新建 15–20 组未泄露盲测集；在 `copilot-staging.yml` 追加真实 LLM Canary 探针；在 `guard.py` 补入口安全护栏。
+3. ~~**P2 EvalOps 与运维深化**~~（12-06 做完，#151）：100 组未泄露盲测集 `blind-v1`（代替重跑泄漏了的 `live-v1`）、`copilot-staging.yml` 的真实 LLM Canary 探针、`guard.py` 的入口注入护栏。之后 12-07 到 12-09 又做了普通人的长对话评测和三个本机模型的微调（O103，12-09 仓库主人定算完成）。
 4. **12 月 10 日演示与期末报告定稿**（A8）：按 [DEMO.md](DEMO.md) 三人合练 6 分钟演示（含 Modal 回滚），定稿期末报告。
 
 ## 课程和团队

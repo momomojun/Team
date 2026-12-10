@@ -3,7 +3,7 @@
  * RESULTS.md 加了新的一轮，就在 EVAL_ROUNDS 末尾补一条；门禁的数字和 .github 的 PR 评论表一样（基线见 copilot/eval/baseline*.json）
  */
 
-export type EvalKind = "intake" | "conversation" | "alerts" | "retrieval" | "agent" | "soft" | "engine" | "robustness" | "models" | "prompt" | "other";
+export type EvalKind = "intake" | "conversation" | "alerts" | "retrieval" | "agent" | "soft" | "engine" | "robustness" | "models" | "finetune" | "prompt" | "other";
 
 export const KIND_LABEL: Record<EvalKind, { zh: string; en: string }> = {
   intake: { zh: "单句理解", en: "Intake" },
@@ -15,6 +15,7 @@ export const KIND_LABEL: Record<EvalKind, { zh: string; en: string }> = {
   engine: { zh: "行程引擎", en: "Engine" },
   robustness: { zh: "稳不稳", en: "Robustness" },
   models: { zh: "换模型", en: "Models" },
+  finetune: { zh: "微调", en: "Fine-tuning" },
   prompt: { zh: "提示词", en: "Prompt" },
   other: { zh: "试用", en: "Trial" },
 };
@@ -238,6 +239,40 @@ export const MODEL_MATRIX = {
   "speedZh": "每题耗时中位数（同一台电脑、同一天）——软要求 · 调度员：4B 1.1 s，35B-A3B 7.3 s，gpt-oss 20B 11.3 s；软要求 · 多 agent：3.7 s，11.8 s，18.5 s；回答问题 · search agent：3.7 s，7.6 s，4.4 s（多半退回了）；单句理解（每次调用）：4B —，35B-A3B 约 3.4 s，gpt-oss 20B 约 4.8 s。（4B 单句理解、多轮对话的录音是 10 月在仓库主人另一台电脑上录的，耗时不能和这里比，不列。） gpt-oss 的 search agent 44 题里 37 题第一步就出错、退回找一次就答。Gemini 那一列只有软要求，别的成绩是在旧代码上测的，不能比。",
   "speedEn": "Median time per case (same computer, same day): soft wishes · dispatcher 4B 1.1 s, 35B-A3B 7.3 s, gpt-oss 20B 11.3 s; soft wishes · multi-agent 3.7 s, 11.8 s, 18.5 s; Q&A · search agent 3.7 s, 7.6 s, 4.4 s (gpt-oss mostly fell back: 37 of 44 failed at the first step). Gemini's column only has soft wishes because its other scores were measured on older code."
 } as const;
+
+/**
+ * 在学校集群上微调本机模型（O102、O103，12-09）：三个模型同一份第二版数据、只学 Intake。
+ * 每格是 [原版, 微调后]；null 是没测。4B、35B 在本机 Ollama 上测（Q4_K_M），Qwen4 在集群上测（bf16、Transformers），
+ * Qwen4 的两套多轮只有原版（12-08 本机 Ollama 的录音）。数字照 copilot/eval/RESULTS.md 12-09 的三节
+ */
+export const FINETUNE = {
+  models: [
+    { name: "Qwen3.5 4B", pr: 156, gpuZh: "一张 A100 · 16 分钟", gpuEn: "one A100 · 16 min", paramsZh: "3000 万（0.67%）", paramsEn: "30M (0.67%)", evalZh: "压成 Q4，本机 Ollama", evalEn: "Quantized to Q4, local Ollama" },
+    { name: "Qwen3.5 35B-A3B", pr: 157, gpuZh: "一张 H200 · 14 分钟", gpuEn: "one H200 · 14 min", paramsZh: "1920 万（0.055%）", paramsEn: "19.2M (0.055%)", evalZh: "压成 Q4，本机 Ollama", evalEn: "Quantized to Q4, local Ollama" },
+    { name: "Qwen4 35B-A3B", pr: 158, gpuZh: "一张 H200 · 56 分钟", gpuEn: "one H200 · 56 min", paramsZh: "1425 万（0.03%）", paramsEn: "14.25M (0.03%)", evalZh: "不压缩，集群上 Transformers", evalEn: "Unquantized, Transformers on the cluster" },
+  ],
+  rows: [
+    { suiteZh: "hard-v3（10 段长对话，组 · 轮）", suiteEn: "hard-v3 (10 long conversations, convs · turns)", better: "higher", cells: [["3·33", "5·36"], ["3·37", "3·38"], ["3·34", null]] },
+    { suiteZh: "compare-v1（30 段中英对照，组 · 轮）", suiteEn: "compare-v1 (30 paired zh/en, convs · turns)", better: "higher", cells: [["24·44", "27·48"], ["26·47", "28·49"], ["28·49", null]] },
+    { suiteZh: "单句 · 开发集（/25）", suiteEn: "Single · dev set (/25)", better: "higher", cells: [["25", "25"], ["25", "25"], ["24", "25"]] },
+    { suiteZh: "单句 · 没见过的 v1（/40）", suiteEn: "Single · held-out v1 (/40)", better: "higher", cells: [["37", "38"], ["38", "38"], ["38", "38"]] },
+    { suiteZh: "单句 · 没见过的 v2（/70）", suiteEn: "Single · held-out v2 (/70)", better: "higher", cells: [["70", "70"], ["70", "70"], ["68", "70"]] },
+    { suiteZh: "单句 · 各地叫法（/17）", suiteEn: "Single · regional wording (/17)", better: "higher", cells: [["17", "17"], ["17", "17"], ["17", "17"]] },
+    { suiteZh: "单句一次多久（中位）", suiteEn: "Single sentence, median time", better: "lower", cells: [["2.3–8.9 s", "1.2 s"], ["3.4 s", "2.4 s"], ["5.0–5.6 s", "4.0–4.3 s"]] },
+  ] as { suiteZh: string; suiteEn: string; better: "higher" | "lower"; cells: [string, string | null][] }[],
+  notesZh: [
+    "三个模型都没有哪一套变差。多对的主要是摘条件的题：日期段、跨月的日期段、错别字后再确认、“每晚都住 Springdale”。",
+    "最实在的收获是更快：回答更短、更规整。原版单句本来就接近满分，能提升的不多；长对话里剩下的错大多是代码和资料的问题，微调 Intake 帮不上。",
+    "Qwen4 和前两个测的方式不一样：在集群上用完整精度（bf16）比原版和微调版，不按格式约束输出，单句耗时不能和本机 Ollama 比；两套长对话没跑成（cuDNN 注意力太慢），这两格的原版是 12-08 本机 Ollama 的成绩。本机用的压缩版没测，所以本机兜底现在还是原版 Qwen3.5 35B-A3B。",
+    "Qwen4 第二版训练数据里有 26 个短语原样出现在评测题里，去掉这些题以后单句是 130/134 → 132/134，题太少还说不上显著（p ≈ 0.25）。",
+  ],
+  notesEn: [
+    "No suite got worse on any of the three models. The gains are mostly in pulling conditions out of a message: date ranges, ranges across months, a confirmation after a typo, and “stay in Springdale every night”.",
+    "The most solid gain is speed: answers are shorter and tidier. The base models were already near the ceiling on single sentences, and most remaining multi-turn failures come from code and data, which fine-tuning Intake cannot fix.",
+    "Qwen4 was measured differently: base and fine-tuned were compared at full precision (bf16) on the cluster without schema-constrained output, so its timings cannot be compared with local Ollama. Its two multi-turn suites were not completed (cuDNN attention was far too slow); the base scores in those cells are from local Ollama on 12-08. The quantized version used locally was not evaluated, so the local fallback is still the base Qwen3.5 35B-A3B.",
+    "26 phrases in Qwen4's version 2 training data also appear verbatim in eval cases; without those cases, single sentences go from 130/134 to 132/134, too few to call significant (p ≈ 0.25).",
+  ],
+};
 
 export const EVAL_ROUNDS: EvalRound[] = [
   {
@@ -1717,7 +1752,7 @@ export const EVAL_ROUNDS: EvalRound[] = [
   "date": "2026-12-09",
   "titleZh": "在学校集群上微调 Qwen3.5 4B（只学 Intake）",
   "titleEn": "Fine-tuning Qwen3.5 4B on the school cluster (Intake only)",
-  "kind": "models",
+  "kind": "finetune",
   "summaryZh": "在 Explorer 集群的一张 A100 上给本机的 Qwen3.5 4B 挂 LoRA，只学从一句话里摘条件；训练数据按公园和机场目录用模板拼，和评测题像的扔掉。第一版数据说法太单一，模型背了模板、单句少对 16 题；第二版把日期、别名、繁体、中英混说、短句补全，训 1 遍 16 分钟，六套题都不比原版差，单句快一倍多。合并、转 GGUF、压成 Q4_K_M 后放回本机 Ollama 评测。",
   "summaryEn": "LoRA on one A100 on the Explorer cluster for the local Qwen3.5 4B, trained only on pulling conditions out of one message; the data is built from the park and airport catalog with templates, and anything resembling an eval sentence is dropped. Version 1 data was too uniform: the model memorized the templates and lost 16 single-sentence cases. Version 2 added full dates, aliases, Traditional Chinese, mixed language and short replies, trained one epoch in 16 minutes, is no worse than the base model on all six suites and answers single sentences about twice as fast. It was merged, converted to GGUF, quantized to Q4_K_M and evaluated in Ollama on a laptop.",
   "results": [
@@ -1747,7 +1782,7 @@ export const EVAL_ROUNDS: EvalRound[] = [
   "date": "2026-12-09",
   "titleZh": "在学校集群上微调 Qwen3.5 35B-A3B（只学 Intake）",
   "titleEn": "Fine-tuning Qwen3.5 35B-A3B on the school cluster (Intake only)",
-  "kind": "models",
+  "kind": "finetune",
   "summaryZh": "和 4B 同一份第二版数据、同样只学摘条件，在一张 H200 上训 1 遍 14 分钟。它是混合专家模型，专家层合在一个大张量里挂不上 LoRA，只挂注意力和共享专家（1920 万 / 351 亿个参数）。合并要约 200 GB 内存，放在 courses-gpu 的大内存机器上做。六套题都不比原版差：compare-v1 多对 2 组，hard-v3 多对 1 轮，单句四套原版本来就接近满分、持平；单句从约 3.4 秒变成约 2.4 秒。",
   "summaryEn": "Same version 2 data and the same Intake-only task as the 4B, one epoch on one H200 in 14 minutes. It is a mixture-of-experts model whose experts sit in one fused tensor that LoRA cannot attach to, so only attention and the shared expert were trained (19.2M of 35.1B parameters). The merge needs about 200 GB of RAM and ran on a big-memory courses-gpu node. It is no worse than the base model on all six suites: two more compare-v1 conversations, one more hard-v3 turn, and the four single-sentence suites stay level because the base was already near the ceiling; single sentences go from about 3.4 s to about 2.4 s.",
   "results": [
@@ -1777,9 +1812,9 @@ export const EVAL_ROUNDS: EvalRound[] = [
   "date": "2026-12-09",
   "titleZh": "在学校集群上微调 Qwen4 35B-A3B（只学 Intake，第二版数据）",
   "titleEn": "Fine-tuning Qwen4 35B-A3B on the school cluster (Intake only, version 2 data)",
-  "kind": "models",
-  "summaryZh": "在 Explorer 的一张 H200 上给 bf16 的 Qwen4 35B-A3B 挂 LoRA（40 层都挂），用 #156 的第二版数据训 1 遍 56 分钟。不压缩、不放回 Ollama，在集群上用 Transformers + PEFT 比原版和微调版：单句四套 147/152 → 150/152，多对的是日期段、跨月、错别字后确认，没有变差的；去掉和训练数据撞短语的题是 130/134 → 132/134，题太少还说不上显著。回放 Jun 的录音，集群上的打分和行程引擎分数一模一样。多轮的 hard-v3、compare-v1 还没跑完：PyTorch 的 cuDNN 注意力每遇到新长度就在 CPU 上忙将近 1 秒，正在换掉。",
-  "summaryEn": "LoRA on all 40 layers of the bf16 Qwen4 35B-A3B on one H200 on Explorer, trained one epoch on the #156 version 2 data in 56 minutes. No quantization and no Ollama: base and fine-tuned were compared on the cluster with Transformers + PEFT. The four single-sentence suites went from 147/152 to 150/152 (better on date ranges, ranges across months and a confirmation after a typo, no regressions); without cases that share phrases with the training data, 130/134 to 132/134, too few cases to call significant. Replaying Jun's recordings on the cluster reproduced his scores exactly. The multi-turn hard-v3 and compare-v1 runs are not done: PyTorch's cuDNN attention spends almost a second on the CPU for every new sequence length, and is being switched off.",
+  "kind": "finetune",
+  "summaryZh": "在 Explorer 的一张 H200 上给 bf16 的 Qwen4 35B-A3B 挂 LoRA（40 层都挂），用 #156 的第二版数据训 1 遍 56 分钟。不压缩、不放回 Ollama，在集群上用 Transformers + PEFT 比原版和微调版：单句四套 147/152 → 150/152，多对的是日期段、跨月、错别字后确认，没有变差的；去掉和训练数据撞短语的题是 130/134 → 132/134，题太少还说不上显著。回放 Jun 的录音，集群上的打分和行程引擎分数一模一样。多轮的 hard-v3、compare-v1 没跑成：PyTorch 的 cuDNN 注意力每遇到新长度就在 CPU 上忙将近 1 秒，长对话太慢；本机用的 Q4 + Ollama 版本也没测。12-09 仓库主人定三个模型的微调到此算完成。",
+  "summaryEn": "LoRA on all 40 layers of the bf16 Qwen4 35B-A3B on one H200 on Explorer, trained one epoch on the #156 version 2 data in 56 minutes. No quantization and no Ollama: base and fine-tuned were compared on the cluster with Transformers + PEFT. The four single-sentence suites went from 147/152 to 150/152 (better on date ranges, ranges across months and a confirmation after a typo, no regressions); without cases that share phrases with the training data, 130/134 to 132/134, too few cases to call significant. Replaying Jun's recordings on the cluster reproduced his scores exactly. The multi-turn hard-v3 and compare-v1 runs were not completed: PyTorch's cuDNN attention spends almost a second on the CPU for every new sequence length, which makes long conversations far too slow; the Q4 + Ollama version used locally was not evaluated either. On 12-09 the owner declared the fine-tuning of all three models complete.",
   "results": [
     {
       "suite": "单句四套（开发 · v1 · v2 · 各地叫法）",
