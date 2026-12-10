@@ -1,4 +1,4 @@
-# 在学校集群上微调本机模型（Qwen3.5 4B 已跑通）
+# 在学校集群上微调本机模型（Qwen3.5 4B、35B-A3B 已跑通）
 
 **English summary.** We LoRA fine-tuned the local fallback model Qwen3.5 4B on Northeastern's Explorer cluster for one job only: Intake, which copies trip conditions verbatim out of one message into JSON.
 
@@ -23,7 +23,14 @@ Results:
 - The second version added more ways of saying dates and date ranges, aliases, Traditional Chinese, mixed language and short follow-up replies, and trained for one epoch. It is no worse than the base model on any of the six suites, gets 2–3 more conversations right on the two unseen sets, and answers single sentences about twice as fast.
 - Section 9 explains which part of the gain is real and which may be sampling noise.
 
-This file is the step-by-step guide for teammates; the scores are also in `copilot/eval/RESULTS.md`. Qwen3.5 35B-A3B is in progress, and Qwen4 35B-A3B comes after it: one model at a time.
+The same data and recipe then ran on the local fallback model Qwen3.5 35B-A3B (a mixture-of-experts model) on one H200 in 14 minutes:
+
+- LoRA cannot attach to its fused expert tensor, so only attention and the shared expert were trained.
+- The merge needs about 200 GB of RAM and ran on a big-memory `courses-gpu` node.
+- It is no worse than the base model on all six suites: two more compare-v1 conversations and one more hard-v3 turn. The four single-sentence suites stay level because the base was already near the ceiling.
+- Single sentences go from about 3.4 s to about 2.4 s.
+
+This file is the step-by-step guide for teammates; the scores are also in `copilot/eval/RESULTS.md`. Qwen4 35B-A3B comes next: one model at a time.
 
 12-07 仓库主人要“上学校集群训练本地 Qwen4，用一用学校的资源”。12-09 先用小的 Qwen3.5 4B 把整条路走通了：Qwen4 一张卡都很紧，先拿小模型试错便宜。
 
@@ -43,7 +50,7 @@ This file is the step-by-step guide for teammates; the scores are also in `copil
 9. [结果和怎么解读](#9-结果和怎么解读)
 10. [踩过的坑](#10-踩过的坑按碰到的顺序)
 11. [用时和资源](#11-每一步的用时和资源)
-12. [35B 和 Qwen4](#12-接下来qwen35-35b-a3b-和-qwen4-35b-a3b)
+12. [35B 和 Qwen4](#12-qwen35-35b-a3b做完了和-qwen4-35b-a3b下一个)
 13. [文件](#13-文件)
 
 ## 0. 结论先看
@@ -62,6 +69,20 @@ This file is the step-by-step guide for teammates; the scores are also in `copil
 - **第一版是反面教材**：训练数据说法太单一，模型把模板背下来了，单句少对 16 题。
 - **提升没有想象中大，也说得通**：没微调的 4B 单句理解本来就接近满分。长对话里剩下的错大多是代码和资料的问题，不是模型摘错（第 9 节）。
 - **整条路跑通了**：造数据 → 训练 → 合并 → 转格式 → 压缩 → 放回本机 → 评测。这就是课程“微调”方向要演示的模型生命周期。
+
+**Qwen3.5 35B-A3B（本机现在的兜底模型）**，同一份第二版数据、同样只学 Intake：
+
+| | 训练前（Ollama 原版 `qwen3.5:35b-a3b-q4_K_M`） | **微调后** |
+|---|---:|---:|
+| hard-v3（组全对 · 轮） | 3/10 · 37/50 | 3/10 · **38/50** |
+| compare-v1（组 · 轮） | 26/30 · 47/51 | **28/30 · 49/51** |
+| intake-v1 · holdout-v1 · holdout-v2 · regional-v1 | 25 · 38 · 70 · 17 | 25 · 38 · 70 · 17 |
+| 单句一次多久（中位） | 3.3–3.5 秒 | **约 2.4 秒** |
+| 多轮每轮多久（hard-v3 中位） | 9.9 秒 | **8.0 秒** |
+
+- **六套都不比原版差，提升比 4B 小**：原版 35B 本来就比 4B 准，能补的错更少。单句四套原版已经接近满分，持平。
+- **真正算微调功劳的只有一题**：compare-v1 的 C12“每晚都住 Springdale”，原版第 2 天住进了园内，微调后摘对了。另外多对的几轮都是回答问题，可能是随机波动（第 12 节）。
+- **两个模型共同的收获是更快**：回答更短、更规整，35B 单句快约三成。
 
 ## 1. 几个名词
 
@@ -350,7 +371,7 @@ bash copilot/train/fetch_and_eval.sh qwen35-4b-v2-intake-12522299 qwen35-4b-nps-
   - 用户只是提问，却把整个行程又印了一遍；
   - compare-v1 的 C05“DC 的机场”、C18 婴儿车、C12 只住一家。
   - 12-08 四个模型（包括 Gemini）都错在这些地方，要改代码和资料。
-- **对项目的意义**：本机兜底模型如果换成微调的 4B，单句理解不变、更快、占内存少（2.6 GB，35B 约 22 GB）。要不要换由仓库主人定，等 35B 的微调结果出来一起比。CI 门禁照旧回放原版 4B 的录音，不受影响。
+- **对项目的意义**：本机兜底模型如果换成微调的 4B，单句理解不变、更快、占内存少（2.6 GB，35B 约 22 GB）。微调的 35B 也一样：六套不变差、单句快约三成（第 12 节）。换不换、换成哪个由仓库主人定。CI 门禁照旧回放原版 4B 的录音，不受影响。
 
 ## 10. 踩过的坑（按碰到的顺序）
 
@@ -384,21 +405,75 @@ bash copilot/train/fetch_and_eval.sh qwen35-4b-v2-intake-12522299 qwen35-4b-nps-
 | 合并 + 转 f16 GGUF | short · 8 CPU、64 GB | 3.5 分钟 |
 | 压成 Q4_K_M | short · 16 CPU、32 GB | 2.5 分钟 |
 | 下载 2.6 GB + 六套评测 | 本机（Ollama） | 约 1 小时 |
+| **35B** 下底座（约 67 GB） | short · 4 CPU、16 GB | 18 分钟 |
+| **35B** 正式训练 | gpu · H200 141 GB，显存最高 75.4 GB | 14 分钟（作业 20 分钟） |
+| **35B** 合并 + 转 f16 GGUF | courses-gpu · 只用 CPU、240 GB 内存（合并时约 200 GB） | 22 分钟 |
+| **35B** 压成 Q4_K_M | short · 16 CPU、32 GB | 13 分钟 |
+| **35B** 下载 21 GB + 六套评测 | 本机（Ollama，32 GB 内存的笔记本） | 下载约 1 小时 45 分（中间断了好几次，靠断点续传），评测 23 分钟 |
 
 排队：A100 一般几分钟到半小时；H200 在 12-09 排了一百多个作业。
 
-## 12. 接下来：Qwen3.5 35B-A3B 和 Qwen4 35B-A3B
+## 12. Qwen3.5 35B-A3B（做完了）和 Qwen4 35B-A3B（下一个）
 
-仓库主人要“本地的三种模型都训一下”，**一个一个来，不同时训**：
+仓库主人要“本地的三种模型都训一下”，**一个一个来，不同时训**。
 
-1. **Qwen3.5 35B-A3B（现在本机的兜底模型）**：12-09 已经在一张 H200 上训完。
-   - 数据、挂法和 4B 一样，训 1 遍 14 分钟，显存最高 75 GB，验证 loss 0.0023。
-   - 它是 MoE（混合专家）：256 个专家合在一个大张量里，不是普通的线性层，LoRA 挂不上去。所以只挂了共享专家、注意力和线性注意力，可训练 1920 万 / 351 亿个参数。
-   - 合并、导出、评测还在跑，脚本和成绩下一个 PR 交。
-2. **Qwen4 35B-A3B**：35B 出了成绩再开始。
-   - bf16 权重约 114 GB，分词器要 `trust_remote_code`。transformers 5.27 已经认 `qwen4_moe`，llama.cpp 也能转。
-   - 原来的 `slurm/train_qwen4.sbatch` 还是 venv 的写法，第 4 节说了在这个集群上不行，到时候改成和 35B 一样的容器写法。
-3. **原来的判断照旧**：没微调的模型单句理解已经接近满分，**微调 Intake 能提升的空间不大**。值得看的是：错的那几题会不会变对，回答会不会更快、更稳，别的步骤有没有被带坏。
+### 12.1 Qwen3.5 35B-A3B：和 4B 有哪些不一样
+
+数据、训练参数（第 7 节）和 4B 一样，只有下面几处不一样：
+
+- **要一张 H200**：bf16 权重约 67 GB，A100 80GB 放得下权重，但放不下训练要的余量。H200 有 141 GB，实际显存最高 75.4 GB。H200 只有 4 台，12-09 排队排了一百多个作业，我们等了 67 分钟。
+- **它是混合专家（MoE）模型**：每层有 256 个“专家”，每个词只用其中 8 个，所以叫 35B-A3B（总共 350 亿参数，每次只算 30 亿）。在 transformers 5 里，这 256 个专家合在一个大张量里，不是普通的线性层，**LoRA 挂不上去**。所以只挂了注意力、线性注意力和每层都用的那一个共享专家（`shared_expert`），可训练 1920 万 / 351 亿个参数（0.055%，4B 是 0.67%）。先用 `EXTRA="--inspect"` 看一遍层名再定挂哪些。
+- **batch 4 × 累积 4**（4B 是 8 × 2），一步看的样本数还是 16，步数一样是 357 步。
+- **合并要约 200 GB 内存**：要把整个模型以 bf16 读进内存再加上补丁。`short` 分区的大内存节点 12-09 大多下线了，排到晚上 8 点；改投 `courses-gpu` 分区（课程的 P100 机器，有 512 GB 内存，常常空着）马上就开始了。这一步只用 CPU，不用它的显卡（P100 不支持 bf16，训练不能用它）。
+- **计算节点的本地盘大小不一样**（175 GB 到 645 GB）：35B 底座 67 GB + 合并后的 67 GB + f16 GGUF 67 GB 放不下。脚本现在合并完马上删掉底座，GGUF 直接写到 `/scratch`，容器要加 `--bind` 才看得到 `/scratch`（第 10 节）。
+
+命令（在集群上，`/scratch/<用户名>/qwen-work` 里）：
+
+```bash
+NAME=Qwen3.5-35B-A3B sbatch download_model.sbatch
+```
+
+```bash
+NAME=Qwen3.5-35B-A3B TAG=qwen35-35b sbatch train_moe_35b.sbatch
+```
+
+```bash
+RUN=qwen35-35b-intake-<训练的作业号> NAME=Qwen3.5-35B-A3B sbatch -p courses-gpu --mem=240G --time=04:00:00 export_qwen35_4b.sbatch
+```
+
+```bash
+RUN=qwen35-35b-intake-<训练的作业号> sbatch --dependency=afterok:<导出的作业号> quantize_gguf.sbatch
+```
+
+本机（Modelfile 用 4B 那份：Ollama 上原版 35B 的模板和采样参数和 4B 一样，12-09 对过）：
+
+```bash
+bash copilot/train/fetch_and_eval.sh qwen35-35b-intake-<训练的作业号> qwen35-35b-nps-intake
+```
+
+35B 要 21 GB 内存：评测前把别的大程序关掉。12-09 第一次评测时内存不够，停下来、空出内存再跑的。
+
+### 12.2 35B 的结果怎么解读
+
+成绩表在第 0 节，逐轮的对比在 [RESULTS.md](../eval/RESULTS.md) 的“Qwen3.5 35B-A3B 同样微调”一节。
+
+- **compare-v1 多对两组**：
+  - C12 “Change to 3 days and stay in Springdale every night”：原版第 2 天住进了园内的 Zion Lodge，微调后每晚都住 Springdale。这是摘条件（住宿偏好）变准了，算微调的功劳。
+  - C22 “How long does the hike take?”：原版的回答里没说时长。这是回答问题的轮次，微调没练过，可能是随机波动。
+  - 剩下错的 C05 “DC 的机场”、C18 带婴儿车的英文句被当成缺条件追问，和没微调的 Qwen4 错的正好是同两题，要改代码和资料。
+- **hard-v3 多对 2 轮、少对 1 轮**，都是回答问题的轮次（火山的味道对孩子有没有影响、开车能到的最高点、天黑以后开回摩押），净多 1 轮，在随机波动的范围里。
+- **为什么比 4B 提升小**：原版 35B 本来就比 4B 准（hard-v3 37 对 33，compare-v1 47 对 44），能补的错更少；剩下的错大多在代码和资料上，微调 Intake 帮不上。
+- **最实在的收获是快**：两个模型微调后回答都更短、更规整，35B 单句快约三成、多轮每轮快约两成。
+
+### 12.3 Qwen4 35B-A3B：下一个
+
+- bf16 权重约 114 GB（比 Qwen3.5 35B 多出来的是看图的那半边），一张 H200 放得下。分词器要 `trust_remote_code`，下载时要连它的代码文件一起下。transformers 5.27 已经认 `qwen4_moe`，llama.cpp 也能转。
+- 打算直接用 `train_moe_35b.sbatch`（`NAME=Qwen4-35B-A3B TAG=qwen4-35b`），先 `--inspect` 看层名，再定挂哪些。原来的 `slurm/train_qwen4.sbatch` 还是 venv 的写法，第 4 节说了在这个集群上不行。
+- 合并要的内存会更多（约 230 GB 以上），`courses-gpu` 的 512 GB 机器够用。
+
+### 12.4 原来的判断照旧
+
+没微调的模型单句理解已经接近满分，**微调 Intake 能提升的空间不大**。值得看的是：错的那几题会不会变对，回答会不会更快、更稳，别的步骤有没有被带坏。4B 和 35B 两次都是这个结果：不变差、更快、多对几题。
 
 ## 13. 文件
 
@@ -408,12 +483,13 @@ bash copilot/train/fetch_and_eval.sh qwen35-4b-v2-intake-12522299 qwen35-4b-nps-
 | `train_lora.py` | LoRA / QLoRA 训练；`--inspect` 看层名，`--max-steps` 试跑，`--resume` 接着训，`--targets re:<正则>` 按全名挑层 |
 | `merge_lora.py` | 把 LoRA 合进底座，存成完整的 Hugging Face 模型目录 |
 | `fetch_and_eval.sh` | 本机：断点续传下载 GGUF → 装进 Ollama → 跑六套评测 → 卸载 |
-| `ollama/Modelfile.qwen35-4b` | Ollama 的配置，模板和采样参数照抄原版 `qwen3.5:4b-q4_K_M` |
+| `ollama/Modelfile.qwen35-4b` | Ollama 的配置，模板和采样参数照抄原版 `qwen3.5:4b-q4_K_M`（35B 的原版一样，也用这份） |
 | `apptainer/nps-train.def` | 训练容器的配方 |
 | `slurm/build_image.sbatch` | 建容器（short 分区） |
 | `slurm/download_model.sbatch` | 下底座模型，打成一个 tar（short 分区） |
 | `slurm/train_qwen35_4b.sbatch` | 训练 Qwen3.5 4B（gpu 分区，一张 A100） |
-| `slurm/export_qwen35_4b.sbatch` | 合并 + 转 f16 GGUF（short 分区；35B 加 `NAME=Qwen3.5-35B-A3B`、`--mem=240G`） |
+| `slurm/train_moe_35b.sbatch` | 训练 35B 的 MoE（Qwen3.5 35B-A3B，以后 Qwen4 35B-A3B；gpu 分区，一张 H200） |
+| `slurm/export_qwen35_4b.sbatch` | 合并 + 转 f16 GGUF（short 分区；35B 加 `NAME=Qwen3.5-35B-A3B`，用 `-p courses-gpu --mem=240G`） |
 | `slurm/quantize_gguf.sbatch` | 编译 llama.cpp、压成 Q4_K_M（short 分区） |
 | `slurm/train_qwen4.sbatch` | Qwen4 的旧写法（venv），还没改成容器，先别用 |
 | `requirements.txt` | 训练要的包（容器里装的就是这些） |

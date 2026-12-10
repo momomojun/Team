@@ -1742,5 +1742,35 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "2.3–8.9 s、约 1.2 s"
     }
   ]
+},
+{
+  "date": "2026-12-09",
+  "titleZh": "在学校集群上微调 Qwen3.5 35B-A3B（只学 Intake）",
+  "titleEn": "Fine-tuning Qwen3.5 35B-A3B on the school cluster (Intake only)",
+  "kind": "models",
+  "summaryZh": "和 4B 同一份第二版数据、同样只学摘条件，在一张 H200 上训 1 遍 14 分钟。它是混合专家模型，专家层合在一个大张量里挂不上 LoRA，只挂注意力和共享专家（1920 万 / 351 亿个参数）。合并要约 200 GB 内存，放在 courses-gpu 的大内存机器上做。六套题都不比原版差：compare-v1 多对 2 组，hard-v3 多对 1 轮，单句四套原版本来就接近满分、持平；单句从约 3.4 秒变成约 2.4 秒。",
+  "summaryEn": "Same version 2 data and the same Intake-only task as the 4B, one epoch on one H200 in 14 minutes. It is a mixture-of-experts model whose experts sit in one fused tensor that LoRA cannot attach to, so only attention and the shared expert were trained (19.2M of 35.1B parameters). The merge needs about 200 GB of RAM and ran on a big-memory courses-gpu node. It is no worse than the base model on all six suites: two more compare-v1 conversations, one more hard-v3 turn, and the four single-sentence suites stay level because the base was already near the ceiling; single sentences go from about 3.4 s to about 2.4 s.",
+  "results": [
+    {
+      "suite": "hard-v3",
+      "model": "原版 / 微调",
+      "score": "3·37、3·38（组·轮，/10·/50）"
+    },
+    {
+      "suite": "compare-v1",
+      "model": "原版 / 微调",
+      "score": "26·47、28·49（组·轮，/30·/51）"
+    },
+    {
+      "suite": "单句四套（开发 · v1 · v2 · 各地叫法）",
+      "model": "原版 / 微调",
+      "score": "25·38·70·17、25·38·70·17"
+    },
+    {
+      "suite": "单句每次中位",
+      "model": "原版 / 微调",
+      "score": "约 3.4 s、约 2.4 s"
+    }
+  ]
 }
 ];
