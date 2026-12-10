@@ -327,6 +327,19 @@ export const MODEL_COMPARE: {
   ],
 };
 
+/**
+ * 微调的流程（12-10）：照组员给 Qwen4 画的流程图（LLM Fine-tuning Workflow）重画成网站的样式，三个模型走的是同一条路，
+ * 每一步写三个模型各自的数字；数字和 copilot/train/README.md、FINETUNE 一样
+ */
+export const FINETUNE_FLOW: { zh: string; en: string; detailZh: string; detailEn: string; perModel?: [string, string, string] }[] = [
+  { zh: "准备数据", en: "Dataset", detailZh: "按公园和机场目录生成，5700 条训练、300 条验证；和评测题像的都去掉", detailEn: "Generated from the park and airport catalog: 5,700 training, 300 validation; anything resembling an eval case removed" },
+  { zh: "集群环境", en: "HPC setup", detailZh: "学校 Explorer 集群：Slurm 排队、PyTorch + PEFT", detailEn: "School Explorer cluster: Slurm, PyTorch + PEFT", perModel: ["A100", "H200", "H200"] },
+  { zh: "LoRA 训练", en: "LoRA fine-tuning", detailZh: "BF16，rank 16，只学 Intake（从一句话里摘条件），训一轮", detailEn: "BF16, rank 16, Intake only (pulling conditions out of one message), one epoch", perModel: ["3000 万 · 16 分钟", "1920 万 · 14 分钟", "1425 万 · 56 分钟"] },
+  { zh: "评测", en: "Evaluation", detailZh: "单句四套 152 题，原版对微调后；4B、35B 压成 Q4 在本机 Ollama 测，Qwen4 在集群上不压缩测", detailEn: "Four single-sentence suites, 152 cases, base vs fine-tuned; 4B and 35B quantized to Q4 in local Ollama, Qwen4 unquantized on the cluster" },
+  { zh: "排查性能", en: "Troubleshooting", detailZh: "存储测速（/scratch 读大文件比 /tmp 快 4–9 倍）、GPU 分析（长对话卡在 cuDNN 注意力的 CPU 开销）", detailEn: "Storage benchmark (/scratch reads large files 4–9× faster than /tmp), GPU profiling (long chats stalled on cuDNN attention's CPU overhead)" },
+  { zh: "结果", en: "Result", detailZh: "单句四套 152 题的通过率，原版 → 微调后", detailEn: "Pass rate on the 152 single-sentence cases, base → fine-tuned", perModel: ["98.03% → 98.68%", "98.68% → 98.68%", "96.71% → 98.68%"] },
+];
+
 export const FINETUNE = {
   models: [
     { name: "Qwen3.5 4B", pr: 156, gpuZh: "一张 A100 · 16 分钟", gpuEn: "one A100 · 16 min", paramsZh: "3000 万（0.67%）", paramsEn: "30M (0.67%)", evalZh: "压成 Q4，本机 Ollama", evalEn: "Quantized to Q4, local Ollama" },
