@@ -58,7 +58,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           states,
           at: parkPoint(park, states),
           site: isSite(park),
-          // 全屏版地图卡片上的照片：代表景点的第一张，用 500px 宽的缩略图
+          // 地图卡片上的照片：代表景点的第一张，用 500px 宽的缩略图
           photo: attractions.find((attraction) => attraction.id === park.hero)?.photo?.url.replace("/960px-", "/500px-"),
         };
       }),
@@ -97,16 +97,14 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
             allParks: dict.nav.allParks,
             inSeason: dict.nav.inSeason,
             byState: dict.nav.byState,
+            byStateNote: dict.nav.byStateNote,
             mapHint: dict.nav.mapHint,
             parkCount: dict.nav.parkCount,
             noParks: dict.nav.noParks,
-            noParksNote: dict.nav.noParksNote,
             allStates: dict.nav.allStates,
-            parksFull: dict.nav.parksFull,
             hoverHint: dict.nav.hoverHint,
             legendParks: dict.nav.legendParks,
             legendNone: dict.nav.legendNone,
-            territory: dict.nav.territory,
             alsoIn: dict.nav.alsoIn,
             canada: dict.nav.canada,
             sites: dict.nav.sites,

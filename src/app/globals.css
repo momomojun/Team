@@ -713,9 +713,9 @@ body {
   }
 }
 
-/* 页头“公园”菜单的美国地图（src/components/site/state-map.tsx，12-09）。配色是墨、和纸、金（12-10 仓库主人：绿色不够高级，要日式克制的奢华）：
+/* 页头“公园”的全屏美国地图（src/components/site/state-map.tsx，12-09 起）。配色是墨、和纸、金（12-10 仓库主人：绿色不够高级，要日式克制的奢华）：
    没有国家公园的州近乎留白，只描一条细线；有国家公园的州是从金色淡出来的砂色，悬停时深一点、稍微抬起；
-   点中的州复制一份画在最上面，墨色、金色细边，升起来带一层很淡的影子，公园圆点像金箔一样点在上面 */
+   展开的州复制一份画在最上面，墨色、金色细边，公园圆点像金箔一样点在上面 */
 .us-state {
   --map-park: color-mix(in srgb, var(--color-gold) 20%, var(--color-paper));
   --map-park-hover: color-mix(in srgb, var(--color-gold) 34%, var(--color-paper));
@@ -751,48 +751,26 @@ body {
   stroke: var(--color-line);
   cursor: default;
 }
-.us-state-raise {
-  transform-box: fill-box;
-  transform-origin: 50% 70%;
-  transform: translateY(-14px) scale(1.08);
-  filter: drop-shadow(0 18px 16px rgb(26 21 14 / 0.22));
-  animation: us-state-raise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.us-state-raise > path {
-  fill: var(--color-ink);
-  stroke: var(--color-gold);
-  stroke-width: 1;
-}
-/* 阿拉斯加、夏威夷和两块领地画在小框里，圆点挤在一起：点中时放大得多，像弹出一张卡片（往地图里面放大，不出边） */
-.us-raise-alaska {
-  transform-origin: 0% 100%;
-  transform: translate(6px, -10px) scale(1.7);
-}
-.us-raise-hawaii {
-  transform-origin: 40% 100%;
-  transform: translateY(-10px) scale(2);
-}
-.us-raise-vi,
-.us-raise-as {
-  transform-origin: 100% 50%;
-  transform: translateY(-6px) scale(2.4);
-}
-@keyframes us-state-raise {
-  from {
-    transform: translateY(0) scale(1);
-    filter: drop-shadow(0 0 0 rgb(26 21 14 / 0));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .us-state,
-  .us-state-raise {
+  .us-full-zoom {
     animation: none;
     transition: none;
   }
 }
 
-/* 页头“公园”的全屏版（src/components/site/state-map-full.tsx，12-10）：悬停的州放大、抬起（数字和组件里的 RAISE_SCALE、RAISE_LIFT 一样），
-   墨色金边；线从圆点画出去（pathLength=1，按 dashoffset 画），卡片随后依次浮上来 */
+/* 宽屏：悬停的州放大、抬起（数字和组件里的 RAISE_SCALE、RAISE_LIFT 一样），带一层很淡的影子；线从圆点画出去（pathLength=1，按 dashoffset 画），
+   卡片随后依次浮上来。手机：整张图平移放大到点中的州（.us-full-zoom，transform 写在组件里），州墨色金边（.us-full-focus） */
+.us-full-zoom {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.us-full-focus > path {
+  fill: var(--color-ink);
+  stroke: var(--color-gold);
+  stroke-width: 1;
+}
 .us-full-raise {
   transform-box: fill-box;
   transform-origin: center;

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { MobileMenu, ParksMenu, type MenuParks, type MenuText } from "@/components/site/park-menu";
-import { FullscreenParksMenu } from "@/components/site/state-map-full";
+import { MobileMenu, type MenuParks, type MenuText } from "@/components/site/park-menu";
+import { ParksMapMenu } from "@/components/site/state-map";
 import { TripNavLink } from "@/components/trip/trip-nav-link";
 import type { Locale } from "@/i18n/config";
 
@@ -79,7 +79,6 @@ export function SiteHeader({
   text: MenuText;
 }) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
   // 顶上是整屏宽大图的页面（首页、全部公园、公园概览、什么时候去、活动、灵感、榜单、价格）：页头先透明压在图上，往下滚再变成实底。
   // 公园的分页（景点、徒步……）没有大图
   const segments = pathname.split("/").filter(Boolean);
@@ -89,9 +88,8 @@ export function SiteHeader({
     ["when", "activities", "routes", "rankings", "prices"].includes(segments[1] ?? "");
   const state = useSyncExternalStore(subscribe, headerState, () => "top-light");
   const scrolled = state.startsWith("scrolled");
-  const solid = !overHero || scrolled || menuOpen;
-  // 公园菜单展开时是白色的面板，页头跟着用白底
-  const dark = solid && !menuOpen && state.endsWith("dark");
+  const solid = !overHero || scrolled;
+  const dark = solid && state.endsWith("dark");
 
   // 换页以后等新页面画出来再看一眼
   useEffect(() => {
@@ -120,9 +118,10 @@ export function SiteHeader({
               {wordmark}
             </Link>
             <nav className="hidden items-center gap-7 font-serif text-[15px] tracking-[0.04em] lg:flex xl:gap-9">
-              <ParksMenu locale={locale} menu={menu} text={text} onOpenChange={setMenuOpen} />
-              {/* 12-10 仓库主人要对比两个版本：下拉的地图（上面）和全屏的地图，选定以后删掉一个 */}
-              <FullscreenParksMenu locale={locale} menu={menu} text={text} label={text.parksFull} />
+              {/* “公园”打开一张全屏的美国地图（12-10 仓库主人在下拉版和全屏版里选了全屏版） */}
+              <ParksMapMenu locale={locale} menu={menu} text={text} className="nav-line">
+                {text.parks}
+              </ParksMapMenu>
               <NavLink href={`/${locale}/when`} label={text.when} active={pathname === `/${locale}/when`} />
               <NavLink
                 href={`/${locale}/activities`}
