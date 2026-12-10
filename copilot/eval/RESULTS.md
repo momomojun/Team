@@ -1201,3 +1201,29 @@ Qwen3.5 4B 比 35B 快两三倍，hard-v3 差 4 轮、compare-v1 差 3 轮，正
 - **训练完接着评测**：`train_lora.py --eval-after`（`train_qwen4.sbatch` 默认打开）在同一个进程里先关掉 LoRA 跑原版、再打开跑微调版，不用再加载一次底座、也不用再排一次 GPU 的队；训练前先检查评测代码和撞短语表，缺东西加载模型前就报。这个 LoRA 是在加这个功能之前训的，评测是单独的作业（12546033，34 分钟）。
 - **集群上的环境**：venv 打包成一个 tar 解到计算节点本地盘（`setup_qwen4.sbatch`）；torch 2.11 + CUDA 12.8（`fix_torch_cu128.sbatch`），transformers 5.27、peft 0.22；Qwen4 的几个 kernels 先在登录节点下好（`prefetch_kernels.py`），GPU 作业全程 `HF_HUB_OFFLINE=1`；行程引擎要 Node 24（只放了一个 `node` 程序）。
 - 模型和 LoRA 不进仓库（LoRA 在集群上，`adapter_model.safetensors` md5 `4206a0db…b781bf`）。用量：GPU 训练 1 小时、评测和诊断约 2 小时，课程账户，不花钱。
+
+## 2026-12-10：OpenRouter 的两个免费模型：Muse Ember 1.1 对照 Nemotron 3.5 Super（微调用的六套题）
+
+OpenRouter 上新出了免费的 `meta/muse-ember-1.1:free`，拿它和线上第二个模型 `nvidia/nemotron-3.5-super-vl:free` 比，题目是 12-09 微调三个模型时用的六套（intake-v1、holdout-v1、holdout-v2、regional-v1、hard-v3、compare-v1），代码和提示词不动，用真模型跑、不回放（`COPILOT_PROVIDER=openrouter`，推理 `low`）。12-09 晚 23:55 开始，12-10 01:34 跑完。
+
+| 题目 | Muse Ember 1.1 | Nemotron 3.5 Super |
+|---|---:|---:|
+| intake-v1 单句（25） | **25/25** | 24/25 |
+| holdout-v1 单句（40） | **38/40** | 37/40 |
+| holdout-v2 单句（70） | 70/70 | 70/70 |
+| regional-v1 各地写法（17） | 16/17 | **17/17** |
+| hard-v3 组全对 · 轮（10 · 50） | **2/10** · 31/50 | 0/10 · 31/50 |
+| compare-v1 组 · 轮（30 · 51） | 26/30 · 47/51 | **28/30 · 49/51** |
+| 单句每次调用中位 | **2.0–2.5 s** | 7.6–11.8 s |
+| hard-v3 每轮中位 | **10.5 s** | 40.7 s |
+| compare-v1 P50 · P95 | **6.1 s · 11.6 s** | 34.5 s · 70.0 s |
+| compare-v1 被拦下的编造片段 | 10 | **0** |
+
+和 12-08、12-09 的成绩放在一起（hard-v3 轮 /50 · compare-v1 组 /30）：Qwen3.5 35B 微调后 38 · 28、原版 37 · 26，Qwen4 35B 34 · 28，Qwen3.5 4B 33 · 24，Gemini 3.5 Flash Lite 32 · 26，**Muse 31 · 26，Nemotron 31 · 28**。
+
+- **准确率差不多，速度差很多**：单句四套 Muse 149/152、Nemotron 148/152；hard-v3 轮数一样；compare-v1 Nemotron 多对 2 段。Muse 每次快 3–4 倍，Nemotron 多轮对话每轮要等 40 秒、最慢一次 70 秒。
+- **两个都错的**和 12-08 四个模型一样，是代码和资料：怀孕和火山气体、恐高晕车、园里吃饭、2 月的蚊子、中国护照去加拿大的签证、晚上开回 Moab、拱门要不要预约；“my son has asthma” 把同行的人记错（W07）；“nothing too packed” 认不出节奏；问问题时重印行程；compare-v1 的 C05（DC 的机场）、C18（带婴儿车的英文那句）。
+- **只在 Muse 上错的**：compare-v1 有 10 次说了原话里没有的东西（代码拦下了，用户看不到）；C11、C12（中英文的“住同一家”）每晚住处没按要求；hard-v3 的 W01 从第 2 轮“从希洛机场飞”起一直没记上公园；regional-v1 的 R05（港式口语去拉斯维加斯）排不出。
+- **只在 Nemotron 上错的**：holdout-v1 的 H12（推轮椅的奶奶）条件全没摘出来；hard-v3 多错了“晚上冷吗”“8 月有没有雪”“一直下雨”“学生没车”“别排有梯子的”（行程里还留着阳台屋）。
+- **结论**：Muse 适合当 OpenRouter 那一格（Gemini 出错时才轮到，用户已经在等，快 3–4 倍比 compare-v1 多对 2 段要紧），Nemotron 留在后面当它的备胎；Muse 是新出的免费模型，免费期可能会停。线上的模型顺序这次没改。
+- 录音：`recordings/meta_muse-ember-1.1_free*.jsonl`（六套）、`recordings/nvidia_nemotron-3.5-super-vl_free*.jsonl`（intake-v1、holdout-v1、holdout-v2、compare-v1、hard-v3 是新的；regional-v1 用现在的代码重录，原来那份是 10-28 的）。用量：OpenRouter 免费额度约 850 次（账户充了 $10，免费模型每天的额度从 50 次变成 1000 次，余额没扣）。
