@@ -712,3 +712,65 @@ body {
     opacity: 0;
   }
 }
+
+/* 页头“公园”菜单的美国地图（src/components/site/state-map.tsx，12-09）：有国家公园的州浅绿、能点，悬停时稍微抬起来；
+   没有的米灰、不抬；点中的州复制一份画在最上面，升起来、带阴影，公园圆点跟着它一起 */
+.us-state {
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    fill 0.2s ease,
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+.us-state-park {
+  fill: var(--color-pine-100);
+  stroke: var(--color-pine-400);
+  cursor: pointer;
+}
+.us-state-park:hover,
+.us-state-park:focus-visible {
+  fill: var(--color-pine-200);
+  transform: translateY(-2px);
+  outline: none;
+}
+.us-state-none {
+  fill: var(--color-paper-deep);
+  stroke: var(--color-line);
+  cursor: default;
+}
+.us-state-raise {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  transform: translateY(-16px) scale(1.1);
+  filter: drop-shadow(0 16px 12px rgb(26 21 14 / 0.35));
+  animation: us-state-raise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* 阿拉斯加、夏威夷和两块领地画在小框里，圆点挤在一起：点中时放大得多，像弹出一张卡片（往地图里面放大，不出边） */
+.us-raise-alaska {
+  transform-origin: 0% 100%;
+  transform: translate(6px, -10px) scale(1.7);
+}
+.us-raise-hawaii {
+  transform-origin: 40% 100%;
+  transform: translateY(-10px) scale(2);
+}
+.us-raise-vi,
+.us-raise-as {
+  transform-origin: 100% 50%;
+  transform: translateY(-6px) scale(2.4);
+}
+@keyframes us-state-raise {
+  from {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 0 rgb(26 21 14 / 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .us-state,
+  .us-state-raise {
+    animation: none;
+    transition: none;
+  }
+}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { MobileMenu, ParksMenu, type MenuRegion, type MenuText } from "@/components/site/park-menu";
+import { MobileMenu, ParksMenu, type MenuParks, type MenuText } from "@/components/site/park-menu";
 import { TripNavLink } from "@/components/trip/trip-nav-link";
 import type { Locale } from "@/i18n/config";
 
@@ -68,13 +68,13 @@ function NavLink({ href, label, active }: { href: string; label: string; active:
 export function SiteHeader({
   locale,
   wordmark,
-  regions,
+  menu,
   text,
 }: {
   locale: Locale;
   wordmark: string;
-  /** 页头菜单里按片区列出的公园 */
-  regions: MenuRegion[];
+  /** 页头“公园”菜单的地图：公园在哪几个州、圆点在哪 */
+  menu: MenuParks;
   text: MenuText;
 }) {
   const pathname = usePathname();
@@ -119,7 +119,7 @@ export function SiteHeader({
               {wordmark}
             </Link>
             <nav className="hidden items-center gap-7 font-serif text-[15px] tracking-[0.04em] lg:flex xl:gap-9">
-              <ParksMenu locale={locale} regions={regions} text={text} onOpenChange={setMenuOpen} />
+              <ParksMenu locale={locale} menu={menu} text={text} onOpenChange={setMenuOpen} />
               <NavLink href={`/${locale}/when`} label={text.when} active={pathname === `/${locale}/when`} />
               <NavLink
                 href={`/${locale}/activities`}
@@ -143,7 +143,7 @@ export function SiteHeader({
               <NavLink href={`/${locale}/account`} label={text.account} active={pathname === `/${locale}/account`} />
             </span>
             <LocaleSwitcher current={locale} />
-            <MobileMenu locale={locale} wordmark={wordmark} regions={regions} text={text} />
+            <MobileMenu locale={locale} wordmark={wordmark} menu={menu} text={text} />
             <TripNavLink
               href={`/${locale}/plan`}
               label={text.start}

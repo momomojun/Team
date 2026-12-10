@@ -10,6 +10,7 @@ import { isSite, parks, regionOrder } from "@/data/parks";
 import { hasLocale, locales } from "@/i18n/config";
 import { localize } from "@/i18n/convert";
 import { getDictionary } from "@/i18n/dictionaries";
+import { parkPoint, parkStates, US_STATES } from "@/lib/us-map";
 import "../globals.css";
 
 // 标题和正文：英文 Spectral + 中文思源宋体（Wabunka 也是 Spectral）；导航、小标签：Jost + 系统黑体
@@ -42,22 +43,27 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
   const { locale } = await params;
   if (!hasLocale(locale)) notFound();
   const dict = getDictionary(locale);
-  const regions = regionOrder
-    .map((region) => ({
-      id: region as string,
-      label: dict.regions[region],
-      parks: parks
-        .filter((park) => park.region === region && !isSite(park))
-        .map((park) => ({ code: park.code, nameZh: localize(park.nameZh, locale), nameEn: park.nameEn, bestMonths: park.bestMonths })),
-    }))
-    .concat({
-      id: "sites",
-      label: dict.nav.sites,
-      parks: parks
-        .filter(isSite)
-        .map((park) => ({ code: park.code, nameZh: localize(park.nameZh, locale), nameEn: park.nameEn, bestMonths: park.bestMonths })),
-    })
-    .filter((region) => region.parks.length > 0);
+  // 页头“公园”菜单的美国地图：每座公园在哪几个州、圆点在哪（12-09 以前是按片区列出来）。顺序照片区排，地图上按位置编号
+  const menu = {
+    parks: regionOrder
+      .flatMap((region) => parks.filter((park) => park.region === region))
+      .map((park) => {
+        const states = parkStates(park.code);
+        return {
+          code: park.code,
+          nameZh: localize(park.nameZh, locale),
+          nameEn: park.nameEn,
+          bestMonths: park.bestMonths,
+          states,
+          at: parkPoint(park, states),
+          site: isSite(park),
+        };
+      }),
+    stateNames: Object.fromEntries(
+      Object.entries(US_STATES).map(([code, name]) => [code, locale === "en" ? name.en : localize(name.zh, locale)]),
+    ),
+    territories: Object.keys(US_STATES).filter((code) => US_STATES[code].territory),
+  };
 
   return (
     <html
@@ -75,7 +81,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
         <SiteHeader
           locale={locale}
           wordmark={dict.site.wordmark}
-          regions={regions}
+          menu={menu}
           text={{
             parks: dict.nav.parks,
             plan: dict.nav.plan,
@@ -87,6 +93,18 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
             start: dict.nav.start,
             allParks: dict.nav.allParks,
             inSeason: dict.nav.inSeason,
+            byState: dict.nav.byState,
+            mapHint: dict.nav.mapHint,
+            parkCount: dict.nav.parkCount,
+            noParks: dict.nav.noParks,
+            noParksNote: dict.nav.noParksNote,
+            allStates: dict.nav.allStates,
+            legendParks: dict.nav.legendParks,
+            legendNone: dict.nav.legendNone,
+            territory: dict.nav.territory,
+            alsoIn: dict.nav.alsoIn,
+            canada: dict.nav.canada,
+            sites: dict.nav.sites,
             menu: dict.nav.menu,
             close: dict.nav.close,
             account: dict.nav.account,
