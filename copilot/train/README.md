@@ -1,4 +1,4 @@
-# 在学校集群上微调本机模型（Qwen3.5 4B、35B-A3B 已跑通）
+# 在学校集群上微调本机模型（Qwen3.5 4B、35B-A3B 已跑通；Qwen4 35B-A3B 已训完，在集群上评测）
 
 **English summary.** We LoRA fine-tuned the local fallback model Qwen3.5 4B on Northeastern's Explorer cluster for one job only: Intake, which copies trip conditions verbatim out of one message into JSON.
 
@@ -30,7 +30,14 @@ The same data and recipe then ran on the local fallback model Qwen3.5 35B-A3B (a
 - It is no worse than the base model on all six suites: two more compare-v1 conversations and one more hard-v3 turn. The four single-sentence suites stay level because the base was already near the ceiling.
 - Single sentences go from about 3.4 s to about 2.4 s.
 
-This file is the step-by-step guide for teammates; the scores are also in `copilot/eval/RESULTS.md`. Qwen4 35B-A3B comes next: one model at a time.
+Qwen4 35B-A3B was then fine-tuned on the same data on one H200 (#158, 56 minutes of training), with a different evaluation route:
+
+- It was not quantized and not loaded into Ollama. `copilot/eval/hf_eval.py` runs the base and the fine-tuned model on the cluster with Transformers + PEFT under the same greedy decoding, using the same scoring code.
+- On the four single-sentence suites the base gets 147/152 and the fine-tuned model 150/152 (3 more right, none worse). There are too few cases to call this significant (p ≈ 0.25).
+- The two multi-turn suites (hard-v3, compare-v1) have no scores yet: the cluster run was far too slow because of cuDNN attention (section 12.3).
+- What runs on a laptop is a Q4_K_M model in Ollama, and that version of the fine-tuned Qwen4 has not been evaluated. So these scores cannot yet decide whether to switch the local fallback model.
+
+This file is the step-by-step guide for teammates; the scores are also in `copilot/eval/RESULTS.md`.
 
 12-07 仓库主人要“上学校集群训练本地 Qwen4，用一用学校的资源”。12-09 先用小的 Qwen3.5 4B 把整条路走通了：Qwen4 一张卡都很紧，先拿小模型试错便宜。
 
@@ -50,7 +57,7 @@ This file is the step-by-step guide for teammates; the scores are also in `copil
 9. [结果和怎么解读](#9-结果和怎么解读)
 10. [踩过的坑](#10-踩过的坑按碰到的顺序)
 11. [用时和资源](#11-每一步的用时和资源)
-12. [35B 和 Qwen4](#12-qwen35-35b-a3b做完了和-qwen4-35b-a3b下一个)
+12. [35B 和 Qwen4](#12-qwen35-35b-a3b-和-qwen4-35b-a3b)
 13. [文件](#13-文件)
 
 ## 0. 结论先看
@@ -83,6 +90,20 @@ This file is the step-by-step guide for teammates; the scores are also in `copil
 - **六套都不比原版差，提升比 4B 小**：原版 35B 本来就比 4B 准，能补的错更少。单句四套原版已经接近满分，持平。
 - **真正算微调功劳的只有一题**：compare-v1 的 C12“每晚都住 Springdale”，原版第 2 天住进了园内，微调后摘对了。另外多对的几轮都是回答问题，可能是随机波动（第 12 节）。
 - **两个模型共同的收获是更快**：回答更短、更规整，35B 单句快约三成。
+
+**Qwen4 35B-A3B**，同一份第二版数据、同样只学 Intake（#158）。**评测的路不一样**：没有压成 Q4、没有放进 Ollama，在集群上用 Transformers 直接跑完整精度（bf16）的原版和微调版，同一套贪心解码、同一套打分（第 12.3 节）：
+
+| | 训练前（集群上 bf16 原版） | **微调后（集群上 bf16）** |
+|---|---:|---:|
+| intake-v1 | 24/25 | **25/25** |
+| holdout-v1 | 38/40 | 38/40 |
+| holdout-v2 | 68/70 | **70/70** |
+| regional-v1 | 17/17 | 17/17 |
+| 单句一次多久（中位，集群上，不能和 Ollama 比） | 5.0–5.6 秒 | 4.0–4.3 秒 |
+| hard-v3、compare-v1 | 还没跑完 | 还没跑完 |
+
+- **单句多对 3 题、没有变差的**：日期段、跨月的日期段、错别字后再确认，正好是第二版数据补的写法。但题太少（p ≈ 0.25），还不能说一定更好。
+- **这还不是本机会用的那个版本**：本机兜底用的是 Ollama 里压成 Q4 的模型，微调版 Qwen4 的 Q4 版本还没评测过；两套长对话也还没成绩。换不换兜底模型，现在还定不了。
 
 ## 1. 几个名词
 
@@ -153,6 +174,7 @@ ssh explorer 'mkdir -p /scratch/$USER/qwen-work'
 
 1. **共享盘写小文件极慢**：在 `/scratch` 写 20 个小文件超过 1 分钟；写一个大文件正常（每秒约 34 MB）。用 venv 装 PyTorch 要写几万个小文件，装了 12 分钟还没完，只好放弃。
    → 环境打成**一个**容器文件 `nps-train.sif`，模型下好打成**一个** tar。作业开始时把 tar 解到计算节点自己的 `/tmp`，在那里训，最后把结果再打成一个 tar 存回 `/scratch`。
+   → Qwen4（#158）用的是另一种办法，也行得通：venv 建在计算节点自己的本地盘上，装好以后打成**一个** `venv.tar.gz` 存回 `/scratch`（`setup_qwen4.sbatch`），每个训练作业开头再解到本地盘（`train_qwen4.sbatch`）。模型本身是几十个大文件，可以直接从 `/scratch` 读：12-09 测过，`/scratch` 读大文件比计算节点的 `/tmp` 快 4–9 倍（`bench_storage.sbatch`）。
 2. **所有缓存也要放本地盘**：Qwen3.5 的线性注意力层用 Triton 现场编译加速程序，默认把编译结果写进家目录（共享盘），试跑时第 0 步卡了 24 分钟。改到 `/tmp` 后编译约 2 分钟。脚本里 `TRITON_CACHE_DIR`、`HF_HOME`、`XDG_CACHE_HOME`、`TORCHINDUCTOR_CACHE_DIR` 都指到了本地盘。
 3. **容器默认看不到 `/scratch`**：只挂了家目录、`/tmp` 和当前目录。要写共享盘，`apptainer exec` 要加 `--bind <目录>`。
 4. **计算节点的本地盘大小不一样**：有的 645 GB，有的约 175 GB。4B 怎么都够；35B 的原模型、合并后的模型、GGUF 各约 70 GB，要边做边删（`export_qwen35_4b.sbatch` 已经这么写了）。
@@ -410,10 +432,12 @@ bash copilot/train/fetch_and_eval.sh qwen35-4b-v2-intake-12522299 qwen35-4b-nps-
 | **35B** 合并 + 转 f16 GGUF | courses-gpu · 只用 CPU、240 GB 内存（合并时约 200 GB） | 22 分钟 |
 | **35B** 压成 Q4_K_M | short · 16 CPU、32 GB | 13 分钟 |
 | **35B** 下载 21 GB + 六套评测 | 本机（Ollama，32 GB 内存的笔记本） | 下载约 1 小时 45 分（中间断了好几次，靠断点续传），评测 23 分钟 |
+| **Qwen4** 正式训练 | gpu · H200 141 GB，整张卡显存最高 132.6 GiB | 56 分钟（作业 62 分钟，含加载） |
+| **Qwen4** 单句四套评测（原版 + 微调版） | gpu · H200，集群上用 Transformers | 34 分钟 |
 
 排队：A100 一般几分钟到半小时；H200 在 12-09 排了一百多个作业。
 
-## 12. Qwen3.5 35B-A3B（做完了）和 Qwen4 35B-A3B（下一个）
+## 12. Qwen3.5 35B-A3B 和 Qwen4 35B-A3B
 
 仓库主人要“本地的三种模型都训一下”，**一个一个来，不同时训**。
 
@@ -465,15 +489,40 @@ bash copilot/train/fetch_and_eval.sh qwen35-35b-intake-<训练的作业号> qwen
 - **为什么比 4B 提升小**：原版 35B 本来就比 4B 准（hard-v3 37 对 33，compare-v1 47 对 44），能补的错更少；剩下的错大多在代码和资料上，微调 Intake 帮不上。
 - **最实在的收获是快**：两个模型微调后回答都更短、更规整，35B 单句快约三成、多轮每轮快约两成。
 
-### 12.3 Qwen4 35B-A3B：下一个
+### 12.3 Qwen4 35B-A3B：训完了，在集群上评测（#158）
 
-- bf16 权重约 114 GB（比 Qwen3.5 35B 多出来的是看图的那半边），一张 H200 放得下。分词器要 `trust_remote_code`，下载时要连它的代码文件一起下。transformers 5.27 已经认 `qwen4_moe`，llama.cpp 也能转。
-- 打算直接用 `train_moe_35b.sbatch`（`NAME=Qwen4-35B-A3B TAG=qwen4-35b`），先 `--inspect` 看层名，再定挂哪些。原来的 `slurm/train_qwen4.sbatch` 还是 venv 的写法，第 4 节说了在这个集群上不行。
-- 合并要的内存会更多（约 230 GB 以上），`courses-gpu` 的 512 GB 机器够用。
+完整的记录在 [RESULTS.md](../eval/RESULTS.md) 的“在学校集群上给 Qwen4 35B-A3B 挂 LoRA”一节，原始数据在 `train/results/qwen4-intake-v2/`。和前两个模型不一样的地方：
+
+- **环境用 venv，不用容器**：`setup_qwen4.sbatch` 在计算节点本地盘上建好 venv、打成一个 tar（第 4 节第 1 条）；`fix_torch_cu128.sbatch` 换成 CUDA 12.8 的 torch；`prefetch_kernels.py` 先在登录节点下好 Qwen4 要的几个 kernels，GPU 作业全程不联网（`HF_HUB_OFFLINE=1`）；`validate_data.sbatch` 训练前先查数据。
+- **分词器用 `tokenizer-compat/`**：Qwen4 自带的分词器要 `trust_remote_code`，还要装 tiktoken、xgrammar。模型目录里另有一份标准格式的 `tokenizer-compat/`（`tokenizer.json` + Jinja 模板），`train_lora.py` 默认用它，和 Ollama 线上拼提示词的方式更接近。
+- **底座 bf16 约 104 GB，整个放在一张 H200 上**，整张卡显存最高 132.6 / 139.8 GiB，已经很紧。
+- **LoRA 挂在 40 层上**：10 层全注意力的 `q/k/v/o_proj`，30 层 Gated DeltaNet 的 `in_proj_qkv / in_proj_z / out_proj`，可训参数 1425 万（0.03%）。batch 1 × 累积 8，713 步，验证损失 0.0022。
+- **训练完可以接着评测**：`train_lora.py --eval-after`（`train_qwen4.sbatch` 默认打开），同一个进程里先关掉 LoRA 跑原版、再打开跑微调版，不用重新加载底座、也不用再排一次 GPU 的队。
+- **评测不压缩、不进 Ollama**：`copilot/eval/hf_eval.py` 在集群上用 Transformers + PEFT 跑，打分用的还是 `eval/run.py`、`conversation.py`、`compare_models.py`。先用 `eval_preflight.sbatch`（只用 CPU）回放 12-08 本机 Ollama 录的原版 Qwen4 录音，六套分数和原来一模一样，说明集群上的打分、资料和行程引擎没走样。
+- **撞短语**：第二版训练数据里有 26 个短语原样出现在评测题里（`eval/leaked-phrases-v2.json`），每套都另报去掉这些题的分数：单句 130/134 → 132/134。
+
+命令（在集群上；`WORK`、`REPO` 换成自己的目录，详细参数看每个脚本开头的说明）：
+
+```bash
+sbatch -A <账号> --export=ALL,WORK=/scratch/<用户名>/qwen4,REPO=/scratch/<用户名>/qwen4/Team copilot/train/slurm/setup_qwen4.sbatch
+```
+
+```bash
+sbatch copilot/train/slurm/train_qwen4.sbatch
+```
+
+```bash
+sbatch --chdir=$WORK/logs --export=ALL,WORK=...,REPO=...,HF_HUB_OFFLINE=1,EXTRA="--adapter <runs/.../adapter>" copilot/train/slurm/eval_qwen4_hf.sbatch
+```
+
+**还没做完的**：
+
+- **两套长对话（hard-v3、compare-v1）还没成绩**。在集群上跑时 GPU 利用率只有 0–4%：诊断出 90% 的 CPU 时间在 cuDNN 注意力（`aten::_cudnn_attention_forward`），每遇到一个这个进程没见过的序列长度就要多花约 0.86 秒。长对话的提示词一轮比一轮长，几乎每一步都是新长度，所以特别慢。打算评测时关掉 cuDNN 注意力（`torch.backends.cuda.enable_cudnn_sdp(False)`）再跑，还没改。
+- **本机用的 Q4 + Ollama 版本没评测**。集群上测的是 bf16、不按 schema 约束输出；本机 Ollama 是 Q4、按 schema 约束输出。要拿它当本机兜底模型，还得像前两个模型那样合并、转 GGUF、压成 Q4_K_M、放进 Ollama 再测一遍。12-09 另一份 Qwen4 LoRA（作业 12549521）在集群上合并、压到了 Q4_K_M（34 GB），但没放进 Ollama 评测；那条路要改的几处脚本（合并时按多模态模型加载、导出时不写死 Qwen3.5 的架构名）没合进仓库。
 
 ### 12.4 原来的判断照旧
 
-没微调的模型单句理解已经接近满分，**微调 Intake 能提升的空间不大**。值得看的是：错的那几题会不会变对，回答会不会更快、更稳，别的步骤有没有被带坏。4B 和 35B 两次都是这个结果：不变差、更快、多对几题。
+没微调的模型单句理解已经接近满分，**微调 Intake 能提升的空间不大**。值得看的是：错的那几题会不会变对，回答会不会更快、更稳，别的步骤有没有被带坏。4B 和 35B 两次都是这个结果：不变差、更快、多对几题；Qwen4 目前的单句四套也是这样。
 
 ## 13. 文件
 
@@ -488,10 +537,18 @@ bash copilot/train/fetch_and_eval.sh qwen35-35b-intake-<训练的作业号> qwen
 | `slurm/build_image.sbatch` | 建容器（short 分区） |
 | `slurm/download_model.sbatch` | 下底座模型，打成一个 tar（short 分区） |
 | `slurm/train_qwen35_4b.sbatch` | 训练 Qwen3.5 4B（gpu 分区，一张 A100） |
-| `slurm/train_moe_35b.sbatch` | 训练 35B 的 MoE（Qwen3.5 35B-A3B，以后 Qwen4 35B-A3B；gpu 分区，一张 H200） |
+| `slurm/train_moe_35b.sbatch` | 训练 Qwen3.5 35B-A3B（MoE；gpu 分区，一张 H200） |
 | `slurm/export_qwen35_4b.sbatch` | 合并 + 转 f16 GGUF（short 分区；35B 加 `NAME=Qwen3.5-35B-A3B`，用 `-p courses-gpu --mem=240G`） |
 | `slurm/quantize_gguf.sbatch` | 编译 llama.cpp、压成 Q4_K_M（short 分区） |
-| `slurm/train_qwen4.sbatch` | Qwen4 的旧写法（venv），还没改成容器，先别用 |
+| `slurm/train_qwen4.sbatch` | 训练 Qwen4 35B-A3B（gpu 分区，一张 H200）：venv 解到本地盘、记显存，默认 `--eval-after` 训完接着评测 |
+| `slurm/setup_qwen4.sbatch` | Qwen4 的环境：在本地盘建 venv、打成一个 tar，下底座（short 分区，只做一次） |
+| `slurm/fix_torch_cu128.sbatch` | 把 venv 里的 torch 换成 CUDA 12.8 的版本 |
+| `prefetch_kernels.py`、`slurm/prefetch_kernels.sbatch` | 先把 Qwen4 要的 kernels 下好，GPU 作业不联网 |
+| `slurm/validate_data.sbatch` | 训练前检查数据和分词器 |
+| `slurm/bench_storage.sbatch` | 测 `/scratch` 和计算节点 `/tmp` 的读写速度 |
+| `slurm/eval_qwen4_hf.sbatch` | 在集群上用 Transformers + PEFT 评测原版和微调版（调 `copilot/eval/hf_eval.py`） |
+| `slurm/eval_preflight.sbatch` | 只用 CPU 回放本机的原版录音，检查集群上的打分没走样 |
+| `results/` | Qwen4 的训练记录、单句四套的报告、CPU 预检的汇总（`qwen4-intake-v2/`、`qwen4-preflight/`） |
 | `requirements.txt` | 训练要的包（容器里装的就是这些） |
 
 不提交的：
