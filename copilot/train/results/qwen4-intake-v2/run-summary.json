@@ -1,0 +1,15 @@
+{
+  "trainable_params": 14254080,
+  "total_params": 55978891120,
+  "train_runtime_s": 3337,
+  "batch": 1,
+  "accum": 8,
+  "max_len": 2048,
+  "rank": 16,
+  "allocated_gib": 104.46,
+  "reserved_gib": 131.79,
+  "peak_allocated_gib": 113.85,
+  "peak_reserved_gib": 131.79,
+  "device_used_gib": 132.59,
+  "device_total_gib": 139.81
+}

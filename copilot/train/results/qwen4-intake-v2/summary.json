@@ -1,0 +1,417 @@
+{
+ "model": "Qwen/Qwen4-35B-A3B",
+ "adapter": "/scratch/$USER/qwen4/runs/qwen4-intake-v2/adapter",
+ "leaked_phrases": 26,
+ "settings": {
+  "dtype": "bfloat16",
+  "decoding": "greedy",
+  "max_new_tokens": 512,
+  "plan": false,
+  "chat_template": "tokenizer-compat, enable_thinking=False",
+  "json_constrained": false,
+  "limit": 0
+ },
+ "results": {
+  "intake-v1": {
+   "base": {
+    "all": {
+     "passed": 24,
+     "cases": 25
+    },
+    "without_affected": {
+     "passed": 19,
+     "cases": 19
+    },
+    "affected": {
+     "passed": 5,
+     "cases": 6,
+     "ids": {
+      "zh-full-yose": [
+       "带爸妈",
+       "轻松一点"
+      ],
+      "zh-yell-grte-assume-year": [
+       "节奏适中"
+      ],
+      "zh-range-days": [
+       "节奏适中"
+      ],
+      "zh-kid-age": [
+       "带孩子"
+      ],
+      "en-full-glacier": [
+       "relaxed pace"
+      ],
+      "mixed-language": [
+       "normal pace"
+      ]
+     }
+    },
+    "failed_ids": [
+     "zh-range-days"
+    ],
+    "run_py_summary": {
+     "cases": 25,
+     "passed": 24,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 27,
+     "median_latency_ms": 5599,
+     "dropped_spans": 0,
+     "rule_fills": 0,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 244,
+    "model_calls": 27,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 5599,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-base-hf/intake-v1/20261209T182438-qwen4-base-hf.json"
+   },
+   "finetuned": {
+    "all": {
+     "passed": 25,
+     "cases": 25
+    },
+    "without_affected": {
+     "passed": 19,
+     "cases": 19
+    },
+    "affected": {
+     "passed": 6,
+     "cases": 6,
+     "ids": {
+      "zh-full-yose": [
+       "带爸妈",
+       "轻松一点"
+      ],
+      "zh-yell-grte-assume-year": [
+       "节奏适中"
+      ],
+      "zh-range-days": [
+       "节奏适中"
+      ],
+      "zh-kid-age": [
+       "带孩子"
+      ],
+      "en-full-glacier": [
+       "relaxed pace"
+      ],
+      "mixed-language": [
+       "normal pace"
+      ]
+     }
+    },
+    "failed_ids": [],
+    "run_py_summary": {
+     "cases": 25,
+     "passed": 25,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 27,
+     "median_latency_ms": 4002,
+     "dropped_spans": 0,
+     "rule_fills": 0,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 107,
+    "model_calls": 27,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 4002,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-intake-v2-hf/intake-v1/20261209T183902-qwen4-intake-v2-hf.json"
+   }
+  },
+  "holdout-v1": {
+   "base": {
+    "all": {
+     "passed": 38,
+     "cases": 40
+    },
+    "without_affected": {
+     "passed": 34,
+     "cases": 36
+    },
+    "affected": {
+     "passed": 4,
+     "cases": 4,
+     "ids": {
+      "H01-rambling": [
+       "不想走太多路"
+      ],
+      "H32-traditional": [
+       "节奏适中"
+      ],
+      "H34-no-seniors": [
+       "不带老人"
+      ],
+      "H35-stroller": [
+       "推着婴儿车"
+      ]
+     }
+    },
+    "failed_ids": [
+     "H05-range-vs-days",
+     "H30-vague"
+    ],
+    "run_py_summary": {
+     "cases": 40,
+     "passed": 38,
+     "turn_kind_accuracy": 0.957,
+     "model_calls": 44,
+     "median_latency_ms": 5270.5,
+     "dropped_spans": 0,
+     "rule_fills": 1,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 267,
+    "model_calls": 44,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 5282,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-base-hf/holdout-v1/20261209T182904-qwen4-base-hf.json"
+   },
+   "finetuned": {
+    "all": {
+     "passed": 38,
+     "cases": 40
+    },
+    "without_affected": {
+     "passed": 34,
+     "cases": 36
+    },
+    "affected": {
+     "passed": 4,
+     "cases": 4,
+     "ids": {
+      "H01-rambling": [
+       "不想走太多路"
+      ],
+      "H32-traditional": [
+       "节奏适中"
+      ],
+      "H34-no-seniors": [
+       "不带老人"
+      ],
+      "H35-stroller": [
+       "推着婴儿车"
+      ]
+     }
+    },
+    "failed_ids": [
+     "H05-range-vs-days",
+     "H30-vague"
+    ],
+    "run_py_summary": {
+     "cases": 40,
+     "passed": 38,
+     "turn_kind_accuracy": 0.957,
+     "model_calls": 44,
+     "median_latency_ms": 4175.5,
+     "dropped_spans": 0,
+     "rule_fills": 1,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 180,
+    "model_calls": 44,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 4183,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-intake-v2-hf/holdout-v1/20261209T184202-qwen4-intake-v2-hf.json"
+   }
+  },
+  "holdout-v2": {
+   "base": {
+    "all": {
+     "passed": 68,
+     "cases": 70
+    },
+    "without_affected": {
+     "passed": 62,
+     "cases": 64
+    },
+    "affected": {
+     "passed": 6,
+     "cases": 6,
+     "ids": {
+      "V2-42-camping": [
+       "想露营"
+      ],
+      "V2-45-wheelchair-seniors": [
+       "带爸妈"
+      ],
+      "V2-49-kid-age-bare-number": [
+       "带孩子"
+      ],
+      "V2-50-en-packed": [
+       "see as much as possible"
+      ],
+      "V2-54-change-pace": [
+       "轻松点"
+      ],
+      "V2-68-traditional-packed": [
+       "紧凑一点"
+      ]
+     }
+    },
+    "failed_ids": [
+     "V2-30-cross-month-range",
+     "V2-57-typo-confirm"
+    ],
+    "run_py_summary": {
+     "cases": 70,
+     "passed": 68,
+     "turn_kind_accuracy": 0.988,
+     "model_calls": 79,
+     "median_latency_ms": 5040,
+     "dropped_spans": 1,
+     "rule_fills": 3,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 390,
+    "model_calls": 79,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 5040,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-base-hf/holdout-v2/20261209T183535-qwen4-base-hf.json"
+   },
+   "finetuned": {
+    "all": {
+     "passed": 70,
+     "cases": 70
+    },
+    "without_affected": {
+     "passed": 64,
+     "cases": 64
+    },
+    "affected": {
+     "passed": 6,
+     "cases": 6,
+     "ids": {
+      "V2-42-camping": [
+       "想露营"
+      ],
+      "V2-45-wheelchair-seniors": [
+       "带爸妈"
+      ],
+      "V2-49-kid-age-bare-number": [
+       "带孩子"
+      ],
+      "V2-50-en-packed": [
+       "see as much as possible"
+      ],
+      "V2-54-change-pace": [
+       "轻松点"
+      ],
+      "V2-68-traditional-packed": [
+       "紧凑一点"
+      ]
+     }
+    },
+    "failed_ids": [],
+    "run_py_summary": {
+     "cases": 70,
+     "passed": 70,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 78,
+     "median_latency_ms": 4053.0,
+     "dropped_spans": 0,
+     "rule_fills": 1,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 306,
+    "model_calls": 78,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 4058,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-intake-v2-hf/holdout-v2/20261209T184708-qwen4-intake-v2-hf.json"
+   }
+  },
+  "regional-v1": {
+   "base": {
+    "all": {
+     "passed": 17,
+     "cases": 17
+    },
+    "without_affected": {
+     "passed": 15,
+     "cases": 15
+    },
+    "affected": {
+     "passed": 2,
+     "cases": 2,
+     "ids": {
+      "R03-hk-edmonton-kid-stroller": [
+       "慢慢玩"
+      ],
+      "R08-tw-seattle-two-parks": [
+       "节奏适中"
+      ]
+     }
+    },
+    "failed_ids": [],
+    "run_py_summary": {
+     "cases": 17,
+     "passed": 17,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 18,
+     "median_latency_ms": 5311.5,
+     "dropped_spans": 0,
+     "rule_fills": 1,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 101,
+    "model_calls": 18,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 5328,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-base-hf/regional-v1/20261209T183715-qwen4-base-hf.json"
+   },
+   "finetuned": {
+    "all": {
+     "passed": 17,
+     "cases": 17
+    },
+    "without_affected": {
+     "passed": 15,
+     "cases": 15
+    },
+    "affected": {
+     "passed": 2,
+     "cases": 2,
+     "ids": {
+      "R03-hk-edmonton-kid-stroller": [
+       "慢慢玩"
+      ],
+      "R08-tw-seattle-two-parks": [
+       "节奏适中"
+      ]
+     }
+    },
+    "failed_ids": [],
+    "run_py_summary": {
+     "cases": 17,
+     "passed": 17,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 18,
+     "median_latency_ms": 4304.5,
+     "dropped_spans": 0,
+     "rule_fills": 0,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 80,
+    "model_calls": 18,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 4306,
+    "report": "/scratch/$USER/qwen4/eval-hf/20261209T182034/reports/qwen4-intake-v2-hf/regional-v1/20261209T184828-qwen4-intake-v2-hf.json"
+   }
+  }
+ }
+}

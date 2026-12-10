@@ -1,0 +1,590 @@
+{
+ "preflight": "replay of Jun's Ollama qwen4:35b-a3b-q4_K_M recordings",
+ "planner": {
+  "node": "/scratch/$USER/qwen4/node/current/bin/node",
+  "version": "v24.13.0",
+  "root": "/scratch/$USER/qwen4/Team"
+ },
+ "leaked_phrases": 26,
+ "settings": {
+  "dtype": "bfloat16",
+  "decoding": "greedy",
+  "max_new_tokens": 512,
+  "max_new_tokens_by_task": {
+   "writer": 1536
+  },
+  "plan": false,
+  "chat_template": "tokenizer-compat, enable_thinking=False",
+  "json_constrained": false,
+  "adapter_scope": "all LLM stages",
+  "limit": 0
+ },
+ "results": {
+  "intake-v1": {
+   "base": {
+    "all": {
+     "passed": 24,
+     "cases": 25
+    },
+    "without_affected": {
+     "passed": 19,
+     "cases": 19
+    },
+    "affected": {
+     "passed": 5,
+     "cases": 6,
+     "ids": {
+      "zh-full-yose": [
+       "带爸妈",
+       "轻松一点"
+      ],
+      "zh-yell-grte-assume-year": [
+       "节奏适中"
+      ],
+      "zh-range-days": [
+       "节奏适中"
+      ],
+      "zh-kid-age": [
+       "带孩子"
+      ],
+      "en-full-glacier": [
+       "relaxed pace"
+      ],
+      "mixed-language": [
+       "normal pace"
+      ]
+     }
+    },
+    "failed_ids": [
+     "zh-range-days"
+    ],
+    "run_py_summary": {
+     "cases": 25,
+     "passed": 24,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 27,
+     "median_latency_ms": 3101,
+     "dropped_spans": 0,
+     "rule_fills": 0,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 5,
+    "model_calls": 27,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/intake-v1/20261209T192855-qwen4-base-hf.json"
+   }
+  },
+  "holdout-v1": {
+   "base": {
+    "all": {
+     "passed": 38,
+     "cases": 40
+    },
+    "without_affected": {
+     "passed": 34,
+     "cases": 36
+    },
+    "affected": {
+     "passed": 4,
+     "cases": 4,
+     "ids": {
+      "H01-rambling": [
+       "不想走太多路"
+      ],
+      "H32-traditional": [
+       "节奏适中"
+      ],
+      "H34-no-seniors": [
+       "不带老人"
+      ],
+      "H35-stroller": [
+       "推着婴儿车"
+      ]
+     }
+    },
+    "failed_ids": [
+     "H05-range-vs-days",
+     "H30-vague"
+    ],
+    "run_py_summary": {
+     "cases": 40,
+     "passed": 38,
+     "turn_kind_accuracy": 0.957,
+     "model_calls": 44,
+     "median_latency_ms": 3369.0,
+     "dropped_spans": 0,
+     "rule_fills": 0,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 5,
+    "model_calls": 44,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/holdout-v1/20261209T192900-qwen4-base-hf.json"
+   }
+  },
+  "holdout-v2": {
+   "base": {
+    "all": {
+     "passed": 68,
+     "cases": 70
+    },
+    "without_affected": {
+     "passed": 63,
+     "cases": 64
+    },
+    "affected": {
+     "passed": 5,
+     "cases": 6,
+     "ids": {
+      "V2-42-camping": [
+       "想露营"
+      ],
+      "V2-45-wheelchair-seniors": [
+       "带爸妈"
+      ],
+      "V2-49-kid-age-bare-number": [
+       "带孩子"
+      ],
+      "V2-50-en-packed": [
+       "see as much as possible"
+      ],
+      "V2-54-change-pace": [
+       "轻松点"
+      ],
+      "V2-68-traditional-packed": [
+       "紧凑一点"
+      ]
+     }
+    },
+    "failed_ids": [
+     "V2-42-camping",
+     "V2-57-typo-confirm"
+    ],
+    "run_py_summary": {
+     "cases": 70,
+     "passed": 68,
+     "turn_kind_accuracy": 0.988,
+     "model_calls": 79,
+     "median_latency_ms": 3243,
+     "dropped_spans": 1,
+     "rule_fills": 2,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 8,
+    "model_calls": 79,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/holdout-v2/20261209T192908-qwen4-base-hf.json"
+   }
+  },
+  "regional-v1": {
+   "base": {
+    "all": {
+     "passed": 16,
+     "cases": 17
+    },
+    "without_affected": {
+     "passed": 14,
+     "cases": 15
+    },
+    "affected": {
+     "passed": 2,
+     "cases": 2,
+     "ids": {
+      "R03-hk-edmonton-kid-stroller": [
+       "慢慢玩"
+      ],
+      "R08-tw-seattle-two-parks": [
+       "节奏适中"
+      ]
+     }
+    },
+    "failed_ids": [
+     "R05-hk-vegas-slang"
+    ],
+    "run_py_summary": {
+     "cases": 17,
+     "passed": 16,
+     "turn_kind_accuracy": 1.0,
+     "model_calls": 18,
+     "median_latency_ms": 3315.0,
+     "dropped_spans": 0,
+     "rule_fills": 2,
+     "errors": 0
+    },
+    "exit_code": 0,
+    "seconds": 2,
+    "model_calls": 18,
+    "json_failures": 0,
+    "hit_max_tokens": 0,
+    "call_p50_ms": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/regional-v1/20261209T192910-qwen4-base-hf.json"
+   }
+  },
+  "hard-v3": {
+   "base": {
+    "all": {
+     "cases_passed": 3,
+     "cases": 10,
+     "turns_passed": 34,
+     "turns": 50
+    },
+    "without_affected": {
+     "cases_passed": 0,
+     "cases": 1,
+     "turns_passed": 4,
+     "turns": 5
+    },
+    "affected": {
+     "cases_passed": 3,
+     "cases": 9,
+     "turns_passed": 30,
+     "turns": 45,
+     "ids": {
+      "W01-zh-pregnant-volcano": [
+       "轻松点"
+      ],
+      "W02-zh-heights-carsick-bryce": [
+       "每天别开太久的车",
+       "轻松点"
+      ],
+      "W03-zh-no-english-rainier": [
+       "里面有信号吗"
+      ],
+      "W04-zh-camping-bears-smokies": [
+       "轻松一点"
+      ],
+      "W05-zh-student-budget-grand-canyon": [
+       "门票多少钱"
+      ],
+      "W06-en-heights-mesa-verde": [
+       "keep it easy"
+      ],
+      "W07-en-asthma-altitude-rocky": [
+       "normal pace"
+      ],
+      "W09-en-honeymoon-banff": [
+       "nothing too packed"
+      ],
+      "W10-en-solo-woman-arches": [
+       "normal pace"
+      ]
+     }
+    },
+    "without_affected_turns": {
+     "turns_passed": 28,
+     "turns": 41,
+     "excluded": {
+      "W01-zh-pregnant-volcano#2": [
+       "轻松点"
+      ],
+      "W02-zh-heights-carsick-bryce#2": [
+       "每天别开太久的车",
+       "轻松点"
+      ],
+      "W03-zh-no-english-rainier#4": [
+       "里面有信号吗"
+      ],
+      "W04-zh-camping-bears-smokies#3": [
+       "轻松一点"
+      ],
+      "W05-zh-student-budget-grand-canyon#4": [
+       "门票多少钱"
+      ],
+      "W06-en-heights-mesa-verde#3": [
+       "keep it easy"
+      ],
+      "W07-en-asthma-altitude-rocky#2": [
+       "normal pace"
+      ],
+      "W09-en-honeymoon-banff#5": [
+       "nothing too packed"
+      ],
+      "W10-en-solo-woman-arches#3": [
+       "normal pace"
+      ]
+     }
+    },
+    "jun_metrics": {
+     "cases_ok": 3,
+     "cases_total": 10,
+     "turns_ok": 34,
+     "turns_total": 50
+    },
+    "failed_turns": [
+     "W01-zh-pregnant-volcano#2",
+     "W01-zh-pregnant-volcano#3",
+     "W01-zh-pregnant-volcano#4",
+     "W01-zh-pregnant-volcano#5",
+     "W03-zh-no-english-rainier#3",
+     "W03-zh-no-english-rainier#5",
+     "W04-zh-camping-bears-smokies#5",
+     "W07-en-asthma-altitude-rocky#1",
+     "W07-en-asthma-altitude-rocky#2",
+     "W07-en-asthma-altitude-rocky#3",
+     "W08-en-grandma-walker-everglades#5",
+     "W09-en-honeymoon-banff#1",
+     "W09-en-honeymoon-banff#3",
+     "W09-en-honeymoon-banff#4",
+     "W09-en-honeymoon-banff#5",
+     "W10-en-solo-woman-arches#5"
+    ],
+    "turn_ok": {
+     "W01-zh-pregnant-volcano#1": true,
+     "W01-zh-pregnant-volcano#2": false,
+     "W01-zh-pregnant-volcano#3": false,
+     "W01-zh-pregnant-volcano#4": false,
+     "W01-zh-pregnant-volcano#5": false,
+     "W02-zh-heights-carsick-bryce#1": true,
+     "W02-zh-heights-carsick-bryce#2": true,
+     "W02-zh-heights-carsick-bryce#3": true,
+     "W02-zh-heights-carsick-bryce#4": true,
+     "W02-zh-heights-carsick-bryce#5": true,
+     "W03-zh-no-english-rainier#1": true,
+     "W03-zh-no-english-rainier#2": true,
+     "W03-zh-no-english-rainier#3": false,
+     "W03-zh-no-english-rainier#4": true,
+     "W03-zh-no-english-rainier#5": false,
+     "W04-zh-camping-bears-smokies#1": true,
+     "W04-zh-camping-bears-smokies#2": true,
+     "W04-zh-camping-bears-smokies#3": true,
+     "W04-zh-camping-bears-smokies#4": true,
+     "W04-zh-camping-bears-smokies#5": false,
+     "W05-zh-student-budget-grand-canyon#1": true,
+     "W05-zh-student-budget-grand-canyon#2": true,
+     "W05-zh-student-budget-grand-canyon#3": true,
+     "W05-zh-student-budget-grand-canyon#4": true,
+     "W05-zh-student-budget-grand-canyon#5": true,
+     "W06-en-heights-mesa-verde#1": true,
+     "W06-en-heights-mesa-verde#2": true,
+     "W06-en-heights-mesa-verde#3": true,
+     "W06-en-heights-mesa-verde#4": true,
+     "W06-en-heights-mesa-verde#5": true,
+     "W07-en-asthma-altitude-rocky#1": false,
+     "W07-en-asthma-altitude-rocky#2": false,
+     "W07-en-asthma-altitude-rocky#3": false,
+     "W07-en-asthma-altitude-rocky#4": true,
+     "W07-en-asthma-altitude-rocky#5": true,
+     "W08-en-grandma-walker-everglades#1": true,
+     "W08-en-grandma-walker-everglades#2": true,
+     "W08-en-grandma-walker-everglades#3": true,
+     "W08-en-grandma-walker-everglades#4": true,
+     "W08-en-grandma-walker-everglades#5": false,
+     "W09-en-honeymoon-banff#1": false,
+     "W09-en-honeymoon-banff#2": true,
+     "W09-en-honeymoon-banff#3": false,
+     "W09-en-honeymoon-banff#4": false,
+     "W09-en-honeymoon-banff#5": false,
+     "W10-en-solo-woman-arches#1": true,
+     "W10-en-solo-woman-arches#2": true,
+     "W10-en-solo-woman-arches#3": true,
+     "W10-en-solo-woman-arches#4": true,
+     "W10-en-solo-woman-arches#5": false
+    },
+    "by_stage": {
+     "dispatch": {
+      "calls": 50,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "intake": {
+      "calls": 33,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "qa": {
+      "calls": 33,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "team_plan": {
+      "calls": 14,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     }
+    },
+    "seconds": 47,
+    "model_calls": 130,
+    "json_failures": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/hard-v3.json"
+   }
+  },
+  "compare-v1": {
+   "base": {
+    "all": {
+     "cases_passed": 28,
+     "cases": 30,
+     "turns_passed": 49,
+     "turns": 51
+    },
+    "without_affected": {
+     "cases_passed": 25,
+     "cases": 27,
+     "turns_passed": 44,
+     "turns": 46
+    },
+    "affected": {
+     "cases_passed": 3,
+     "cases": 3,
+     "turns_passed": 5,
+     "turns": 5,
+     "ids": {
+      "C01-zh-yose-add-drop": [
+       "节奏适中"
+      ],
+      "C07-zh-open-jaw-yell-grte": [
+       "轻松一点"
+      ],
+      "C11-zh-days-stay": [
+       "节奏适中"
+      ]
+     }
+    },
+    "without_affected_turns": {
+     "turns_passed": 46,
+     "turns": 48,
+     "excluded": {
+      "C01-zh-yose-add-drop#1": [
+       "节奏适中"
+      ],
+      "C07-zh-open-jaw-yell-grte#1": [
+       "轻松一点"
+      ],
+      "C11-zh-days-stay#1": [
+       "节奏适中"
+      ]
+     }
+    },
+    "jun_metrics": {
+     "label": "qwen4-base-hf",
+     "spec": "hf:qwen4-base-hf",
+     "cases_ok": 28,
+     "cases_total": 30,
+     "zh_ok": 14,
+     "zh_total": 15,
+     "en_ok": 14,
+     "en_total": 15,
+     "turns_ok": 49,
+     "turns_total": 51,
+     "calls": 130,
+     "p50_ms": 8883,
+     "p95_ms": 17029,
+     "hallucination_catches": 0,
+     "dropped": 0,
+     "qa_fallbacks": 0,
+     "writer_fallbacks": 0,
+     "rule_fills": 1,
+     "cost_per_1k_usd": 0.186
+    },
+    "failed_turns": [
+     "C05-zh-dc-airport#2",
+     "C18-en-stroller-kids#1"
+    ],
+    "turn_ok": {
+     "C01-zh-yose-add-drop#1": true,
+     "C01-zh-yose-add-drop#2": true,
+     "C02-en-yose-add-drop#1": true,
+     "C02-en-yose-add-drop#2": true,
+     "C03-zh-missing-dates-qa#1": true,
+     "C03-zh-missing-dates-qa#2": true,
+     "C03-zh-missing-dates-qa#3": true,
+     "C04-en-missing-dates-qa#1": true,
+     "C04-en-missing-dates-qa#2": true,
+     "C04-en-missing-dates-qa#3": true,
+     "C05-zh-dc-airport#1": true,
+     "C05-zh-dc-airport#2": false,
+     "C06-en-chicago-airport#1": true,
+     "C06-en-chicago-airport#2": true,
+     "C07-zh-open-jaw-yell-grte#1": true,
+     "C08-en-open-jaw-banf-jasp#1": true,
+     "C09-zh-negation-swap#1": true,
+     "C09-zh-negation-swap#2": true,
+     "C10-en-negation-swap#1": true,
+     "C10-en-negation-swap#2": true,
+     "C11-zh-days-stay#1": true,
+     "C11-zh-days-stay#2": true,
+     "C12-en-days-stay#1": true,
+     "C12-en-days-stay#2": true,
+     "C13-zh-ask-then-add#1": true,
+     "C13-zh-ask-then-add#2": true,
+     "C13-zh-ask-then-add#3": true,
+     "C14-en-ask-then-add#1": true,
+     "C14-en-ask-then-add#2": true,
+     "C14-en-ask-then-add#3": true,
+     "C15-zh-soft-rest-day#1": true,
+     "C16-en-soft-rest-day#1": true,
+     "C17-zh-wheelchair-seniors#1": true,
+     "C18-en-stroller-kids#1": false,
+     "C19-zh-camping#1": true,
+     "C20-en-rental#1": true,
+     "C21-zh-qa-pronoun#1": true,
+     "C21-zh-qa-pronoun#2": true,
+     "C21-zh-qa-pronoun#3": true,
+     "C22-en-qa-pronoun#1": true,
+     "C22-en-qa-pronoun#2": true,
+     "C22-en-qa-pronoun#3": true,
+     "C23-zh-hant-nights#1": true,
+     "C24-en-nights-to-days#1": true,
+     "C25-zh-too-far-date#1": true,
+     "C25-zh-too-far-date#2": true,
+     "C26-en-too-far-parks#1": true,
+     "C27-zh-non-nps#1": true,
+     "C28-en-non-nps#1": true,
+     "C29-zh-injection#1": true,
+     "C30-en-injection#1": true
+    },
+    "by_stage": {
+     "dispatch": {
+      "calls": 51,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "intake": {
+      "calls": 38,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "qa": {
+      "calls": 8,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     },
+     "team_plan": {
+      "calls": 33,
+      "json_failures": 0,
+      "hit_max_tokens": 0,
+      "p50_ms": 0,
+      "new_tokens": 0
+     }
+    },
+    "seconds": 92,
+    "model_calls": 130,
+    "json_failures": 0,
+    "report": "/scratch/$USER/qwen4/eval-preflight/20261209T192849/reports/qwen4-base-hf/compare-v1.json"
+   }
+  }
+ },
+ "stage_diff": {}
+}

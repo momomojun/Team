@@ -1,0 +1,1301 @@
+{
+ "run_at": "2026-12-09T23:37:15+00:00",
+ "model": "qwen4-base-hf",
+ "prompt": "intake/v1",
+ "prompt_hashes": {
+  "intake/v1": "79d3b5f861f0",
+  "writer/v1": "38f0145930a8",
+  "qa/v2": "26e84186b1cb",
+  "dispatch/v1": "172d6eaf1298",
+  "alerts/v1": "89904d683e08",
+  "agent/v2": "6e4fc2c65e2b",
+  "team_plan/v1": "f4cb859dcc1c",
+  "team_review/v1": "1e9c923f210a"
+ },
+ "data": {
+  "id": "263322c82a24",
+  "parts": {
+   "site": "aeb564c82063",
+   "contracts": "a2e0b796c7a8",
+   "names": "6e34ca79a311"
+  }
+ },
+ "cases_file": "regional-v1.jsonl",
+ "seconds": 100.6,
+ "summary": {
+  "cases": 17,
+  "passed": 17,
+  "turn_kind_accuracy": 1.0,
+  "model_calls": 18,
+  "median_latency_ms": 5311.5,
+  "dropped_spans": 0,
+  "rule_fills": 1,
+  "errors": 0
+ },
+ "results": [
+  {
+   "id": "R01-hk-sfo-yose",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "yose"
+    ],
+    "days": 4,
+    "startDate": "2027-07-10",
+    "origin": {
+     "airport": "SFO"
+    },
+    "pace": "relaxed",
+    "party": {
+     "seniors": true
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年7月10号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "唔好太趕"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "阿爸阿媽"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "優勝美地"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "四日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "三藩市"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年7月10號由三藩市飛，去優勝美地玩四日，帶埋阿爸阿媽，唔好太趕",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "優勝美地"
+      ],
+      "dates": [
+       "2027年7月10號"
+      ],
+      "duration": "四日",
+      "origin": "三藩市",
+      "destination": null,
+      "party": [
+       "阿爸阿媽"
+      ],
+      "preferences": [
+       "唔好太趕"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    6787
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R02-hk-calgary-banff-jasper",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "banf",
+     "jasp"
+    ],
+    "days": 6,
+    "startDate": "2027-06-15",
+    "origin": {
+     "airport": "YYC"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "明年6月15号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "正常節奏就得"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "班芙、賈斯珀"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "6日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "卡加利"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "明年6月15號卡加利入，班芙同賈斯珀玩6日，正常節奏就得",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "班芙",
+       "賈斯珀"
+      ],
+      "dates": [
+       "明年6月15號"
+      ],
+      "duration": "6日",
+      "origin": "卡加利",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "正常節奏就得"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5229
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R03-hk-edmonton-kid-stroller",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "jasp"
+    ],
+    "days": 5,
+    "startDate": "2027-08-01",
+    "origin": {
+     "airport": "YEG"
+    },
+    "pace": "relaxed",
+    "party": {
+     "youngestKid": 3,
+     "stroller": true
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年8月1日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "慢慢玩"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "3歲細路；BB車"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "賈斯珀"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "五日四夜"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "愛民頓"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年8月1日愛民頓出發，去賈斯珀五日四夜，有個3歲細路同BB車，慢慢玩",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "賈斯珀"
+      ],
+      "dates": [
+       "2027年8月1日"
+      ],
+      "duration": "五日四夜",
+      "origin": "愛民頓",
+      "destination": null,
+      "party": [
+       "3歲細路",
+       "BB車"
+      ],
+      "preferences": [
+       "慢慢玩"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    6753
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R04-hk-rocky-packed",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "romo"
+    ],
+    "days": 3,
+    "startDate": "2027-09-20",
+    "origin": {
+     "airport": "DEN"
+    },
+    "pace": "packed",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年9月20号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "想睇多啲"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "洛磯山國家公園"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "三日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "丹佛"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "想去洛磯山國家公園，2027年9月20號丹佛入，三日，想睇多啲",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "洛磯山國家公園"
+      ],
+      "dates": [
+       "2027年9月20號"
+      ],
+      "duration": "三日",
+      "origin": "丹佛",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "想睇多啲"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5488
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R05-hk-vegas-slang",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "zion",
+     "brca"
+    ],
+    "days": 5,
+    "startDate": "2027-04-03",
+    "origin": {
+     "airport": "LAS"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年4月3号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "正常"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "宰恩、布萊斯"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "五日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "賭城"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年4月3號喺賭城出發，去宰恩同布萊斯玩五日，正常",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "宰恩",
+       "布萊斯"
+      ],
+      "dates": [
+       "2027年4月3號"
+      ],
+      "duration": "五日",
+      "origin": "賭城",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "正常"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5206
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R06-tw-sfo-seniors",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "yose"
+    ],
+    "days": 4,
+    "startDate": "2027-05-20",
+    "origin": {
+     "airport": "SFO"
+    },
+    "pace": "relaxed",
+    "party": {
+     "seniors": true
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年5月20日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "行程悠閒一點"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "帶長輩"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "優勝美地"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "四天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "舊金山"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年5月20日從舊金山出發，去優勝美地四天，帶長輩，行程悠閒一點",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "優勝美地"
+      ],
+      "dates": [
+       "2027年5月20日"
+      ],
+      "duration": "四天",
+      "origin": "舊金山",
+      "destination": null,
+      "party": [
+       "帶長輩"
+      ],
+      "preferences": [
+       "行程悠閒一點"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5383
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R07-tw-slash-date",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "arch",
+     "cany"
+    ],
+    "days": 4,
+    "startDate": "2027-06-10",
+    "origin": {
+     "airport": "SLC"
+    },
+    "pace": "relaxed",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027/6/10"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "不要太趕"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "拱門、峽谷地"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "4天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "鹽湖城"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027/6/10 從鹽湖城進出，拱門和峽谷地玩4天，不要太趕",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "拱門",
+       "峽谷地"
+      ],
+      "dates": [
+       "2027/6/10"
+      ],
+      "duration": "4天",
+      "origin": "鹽湖城",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "不要太趕"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5572
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R08-tw-seattle-two-parks",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "mora",
+     "olym"
+    ],
+    "days": 5,
+    "startDate": "2027-07-05",
+    "origin": {
+     "airport": "SEA"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年7月5日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "節奏適中"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "雷尼爾山、奧林匹克"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "五天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "西雅圖"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年7月5日從西雅圖出發，雷尼爾山跟奧林匹克一共五天，節奏適中",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "雷尼爾山",
+       "奧林匹克"
+      ],
+      "dates": [
+       "2027年7月5日"
+      ],
+      "duration": "五天",
+      "origin": "西雅圖",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "節奏適中"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5552
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R09-tw-everglades",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "ever"
+    ],
+    "days": 3,
+    "startDate": "2027-10-02",
+    "origin": {
+     "airport": "MIA"
+    },
+    "pace": "relaxed",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年10月2日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "輕鬆就好"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "大沼澤地國家公園"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "三天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "迈阿密"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "我們2027年10月2日飛邁阿密，去大沼澤地國家公園三天，輕鬆就好",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "大沼澤地國家公園"
+      ],
+      "dates": [
+       "2027年10月2日"
+      ],
+      "duration": "三天",
+      "origin": null,
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "輕鬆就好"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5196
+   ],
+   "dropped": 0,
+   "rule_fills": 1
+  },
+  {
+   "id": "R10-tw-alaska",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "dena",
+     "kefj"
+    ],
+    "days": 6,
+    "startDate": "2027-06-01",
+    "origin": {
+     "airport": "ANC"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年6月1日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "正常就好"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "迪納利、基奈峽灣"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "六天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "安克拉治"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年6月1日從安克拉治出發，迪納利和基奈峽灣一共六天，正常就好",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "迪納利",
+       "基奈峽灣"
+      ],
+      "dates": [
+       "2027年6月1日"
+      ],
+      "duration": "六天",
+      "origin": "安克拉治",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "正常就好"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5703
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R11-sg-kids-mixed",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "grca",
+     "zion"
+    ],
+    "days": 5,
+    "startDate": "2027-12-20",
+    "origin": {
+     "airport": "LAS"
+    },
+    "pace": "normal",
+    "party": {
+     "youngestKid": 7
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年12月20号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "节奏正常"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "两个小朋友7岁和10岁"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "大峡谷、锡安"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "5天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "拉斯维加斯"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "我们2027年12月20号从拉斯维加斯出发，去大峡谷和锡安，total 5天，带两个小朋友7岁和10岁，节奏正常",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "大峡谷",
+       "锡安"
+      ],
+      "dates": [
+       "2027年12月20号"
+      ],
+      "duration": "5天",
+      "origin": "拉斯维加斯",
+      "destination": null,
+      "party": [
+       "两个小朋友7岁和10岁"
+      ],
+      "preferences": [
+       "节奏正常"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    7244
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R12-my-grandparents",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "grca"
+    ],
+    "days": 3,
+    "startDate": "2027-03-15",
+    "origin": {
+     "airport": "PHX"
+    },
+    "pace": "relaxed",
+    "party": {
+     "seniors": true
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年3月15日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "慢慢来"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "公公婆婆"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "大峡谷"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "3天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "凤凰城"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年3月15日从凤凰城出发去大峡谷玩3天，带公公婆婆，慢慢来",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "大峡谷"
+      ],
+      "dates": [
+       "2027年3月15日"
+      ],
+      "duration": "3天",
+      "origin": "凤凰城",
+      "destination": null,
+      "party": [
+       "公公婆婆"
+      ],
+      "preferences": [
+       "慢慢来"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5328
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R13-hk-assume-year",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "yell",
+     "grte"
+    ],
+    "days": 6,
+    "startDate": "2026-12-19",
+    "origin": {
+     "airport": "BZN"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "inferred",
+      "evidence": "12月19号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "正常節奏"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "黃石、大提頓"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "6日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "博茲曼"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "12月19號由博茲曼出發，黃石同大提頓一共6日，正常節奏",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "黃石",
+       "大提頓"
+      ],
+      "dates": [
+       "12月19號"
+      ],
+      "duration": "6日",
+      "origin": "博茲曼",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "正常節奏"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5295
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R14-hk-two-turns-kings",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "seki"
+    ],
+    "days": 4,
+    "startDate": "2027-05-01",
+    "origin": {
+     "airport": "SMF"
+    },
+    "pace": "relaxed",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年5月1号"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "輕鬆啲"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "國王峽谷、巨杉國家公園"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "四日"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "沙加緬度"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "我想去國王峽谷同巨杉國家公園玩",
+     "status": "needs_input",
+     "kind": "dates",
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": "打算什么时候去？说个日期或者月份就行。",
+     "model_output": {
+      "parks": [
+       "國王峽谷",
+       "巨杉國家公園"
+      ],
+      "dates": [],
+      "duration": null,
+      "origin": null,
+      "destination": null,
+      "party": [],
+      "preferences": []
+     },
+     "dropped": []
+    },
+    {
+     "user": "2027年5月1號沙加緬度出發，四日，輕鬆啲",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [],
+      "dates": [
+       "2027年5月1號"
+      ],
+      "duration": "四日",
+      "origin": "沙加緬度",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "輕鬆啲"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 2,
+   "latencies": [
+    4468,
+    5139
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R15-hk-ambiguous-slash",
+   "ok": true,
+   "problems": [],
+   "request": null,
+   "turns": [
+    {
+     "user": "6/5出發，三藩市入，優勝美地3日，正常",
+     "status": "needs_input",
+     "kind": "dates",
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": "打算什么时候去？说个日期或者月份就行。",
+     "model_output": {
+      "parks": [
+       "優勝美地"
+      ],
+      "dates": [
+       "6/5"
+      ],
+      "duration": "3日",
+      "origin": "三藩市",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "正常"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    4755
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R16-tw-jackson",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "grte"
+    ],
+    "days": 3,
+    "startDate": "2027-09-10",
+    "origin": {
+     "airport": "JAC"
+    },
+    "pace": "normal",
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027年9月10日"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "適中"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "大狄頓國家公園"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "三天"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "傑克森"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "2027年9月10日從傑克森出發，大狄頓國家公園三天，適中",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "大狄頓國家公園"
+      ],
+      "dates": [
+       "2027年9月10日"
+      ],
+      "duration": "三天",
+      "origin": "傑克森",
+      "destination": null,
+      "party": [],
+      "preferences": [
+       "適中"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5233
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  },
+  {
+   "id": "R17-sg-english-mix",
+   "ok": true,
+   "problems": [],
+   "request": {
+    "contract": "trip-request/v1",
+    "parks": [
+     "yose"
+    ],
+    "days": 4,
+    "startDate": "2027-06-08",
+    "origin": {
+     "airport": "SFO"
+    },
+    "pace": "relaxed",
+    "party": {
+     "seniors": true
+    },
+    "provenance": {
+     "startDate": {
+      "source": "user",
+      "evidence": "2027 June 8"
+     },
+     "pace": {
+      "source": "user",
+      "evidence": "chill pace"
+     },
+     "party": {
+      "source": "user",
+      "evidence": "老人家同行"
+     },
+     "parks": {
+      "source": "user",
+      "evidence": "Yosemite"
+     },
+     "days": {
+      "source": "user",
+      "evidence": "4 days"
+     },
+     "origin": {
+      "source": "user",
+      "evidence": "SFO"
+     }
+    }
+   },
+   "turns": [
+    {
+     "user": "Planning Yosemite 4 days from SFO, 2027 June 8, 老人家同行, chill pace",
+     "status": "ready",
+     "kind": null,
+     "expected_kind": null,
+     "kind_ok": true,
+     "question": null,
+     "model_output": {
+      "parks": [
+       "Yosemite"
+      ],
+      "dates": [
+       "2027 June 8"
+      ],
+      "duration": "4 days",
+      "origin": "SFO",
+      "destination": null,
+      "party": [
+       "老人家同行"
+      ],
+      "preferences": [
+       "chill pace"
+      ]
+     },
+     "dropped": []
+    }
+   ],
+   "model_calls": 1,
+   "latencies": [
+    5072
+   ],
+   "dropped": 0,
+   "rule_fills": 0
+  }
+ ]
+}
