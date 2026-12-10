@@ -713,39 +713,55 @@ body {
   }
 }
 
-/* 页头“公园”菜单的美国地图（src/components/site/state-map.tsx，12-09）：有国家公园的州浅绿、能点，悬停时稍微抬起来；
-   没有的米灰、不抬；点中的州复制一份画在最上面，升起来、带阴影，公园圆点跟着它一起 */
+/* 页头“公园”菜单的美国地图（src/components/site/state-map.tsx，12-09）。配色是墨、和纸、金（12-10 仓库主人：绿色不够高级，要日式克制的奢华）：
+   没有国家公园的州近乎留白，只描一条细线；有国家公园的州是从金色淡出来的砂色，悬停时深一点、稍微抬起；
+   点中的州复制一份画在最上面，墨色、金色细边，升起来带一层很淡的影子，公园圆点像金箔一样点在上面 */
 .us-state {
-  stroke-width: 0.8;
+  --map-park: color-mix(in srgb, var(--color-gold) 20%, var(--color-paper));
+  --map-park-hover: color-mix(in srgb, var(--color-gold) 34%, var(--color-paper));
+  --map-park-line: color-mix(in srgb, var(--color-gold-deep) 55%, var(--color-paper));
+  stroke-width: 0.7;
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    fill 0.2s ease,
-    opacity 0.25s ease,
-    transform 0.25s ease;
+    fill 0.3s ease,
+    opacity 0.35s ease,
+    transform 0.3s ease;
 }
-.us-state-park {
-  fill: var(--color-pine-100);
-  stroke: var(--color-pine-400);
-  cursor: pointer;
-}
-.us-state-park:hover,
-.us-state-park:focus-visible {
-  fill: var(--color-pine-200);
-  transform: translateY(-2px);
+/* 鼠标点击不画浏览器默认的蓝色焦点框（州能用键盘选，所以带着 tabIndex）；键盘选中时描一圈墨色细线 */
+.us-state:focus {
   outline: none;
 }
+.us-state-park {
+  fill: var(--map-park);
+  stroke: var(--map-park-line);
+  cursor: pointer;
+}
+.us-state-park:hover {
+  fill: var(--map-park-hover);
+  transform: translateY(-2px);
+}
+.us-state-park:focus-visible {
+  fill: var(--map-park-hover);
+  stroke: var(--color-ink);
+  stroke-width: 1.4;
+}
 .us-state-none {
-  fill: var(--color-paper-deep);
+  fill: var(--color-paper);
   stroke: var(--color-line);
   cursor: default;
 }
 .us-state-raise {
   transform-box: fill-box;
   transform-origin: 50% 70%;
-  transform: translateY(-16px) scale(1.1);
-  filter: drop-shadow(0 16px 12px rgb(26 21 14 / 0.35));
-  animation: us-state-raise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform: translateY(-14px) scale(1.08);
+  filter: drop-shadow(0 18px 16px rgb(26 21 14 / 0.22));
+  animation: us-state-raise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.us-state-raise > path {
+  fill: var(--color-ink);
+  stroke: var(--color-gold);
+  stroke-width: 1;
 }
 /* 阿拉斯加、夏威夷和两块领地画在小框里，圆点挤在一起：点中时放大得多，像弹出一张卡片（往地图里面放大，不出边） */
 .us-raise-alaska {

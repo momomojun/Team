@@ -137,7 +137,7 @@ export function StateMap({
               width={piece.box[2] + 8}
               height={piece.box[3] + 8}
               className="fill-none stroke-line"
-              strokeDasharray="3 3"
+              strokeWidth={0.6}
               pointerEvents="none"
             />
           ))}
@@ -150,7 +150,7 @@ export function StateMap({
               key={state.code}
               d={state.d}
               vectorEffect="non-scaling-stroke"
-              className={`us-state ${count ? "us-state-park" : "us-state-none"} ${raised && selected !== state.code ? "opacity-60" : ""}`}
+              className={`us-state ${count ? "us-state-park" : "us-state-none"} ${raised && selected !== state.code ? "opacity-45" : ""}`}
               onClick={() => select(state.code === selected ? null : state.code)}
               {...(count
                 ? {
@@ -182,7 +182,7 @@ export function StateMap({
               dy="0.35em"
               textAnchor="middle"
               pointerEvents="none"
-              className="fill-pine-700 font-sans text-[11px] tracking-[0.08em]"
+              className="fill-mute font-sans text-[10px] tracking-[0.18em]"
             >
               {state.code}
             </text>
@@ -199,23 +199,19 @@ export function StateMap({
         {/* 点中的州：升起来，圆点和它一起 */}
         {raised && (
           <g key={raised.code} className={`us-state-raise ${raised.piece === "lower48" ? "" : `us-raise-${raised.piece}`}`} pointerEvents="none">
-            <path
-              d={raised.d}
-              vectorEffect="non-scaling-stroke"
-              className="fill-pine-500 stroke-pine-700"
-            />
+            <path d={raised.d} vectorEffect="non-scaling-stroke" />
             {chosen.map((park, index) =>
               park.at ? (
                 <g key={park.code} transform={`translate(${park.at[0]} ${park.at[1]})`}>
                   <circle
                     r={hoverPark === park.code ? 9 : 7}
-                    className={`stroke-paper transition-[r] ${hoverPark === park.code ? "fill-ink" : "fill-gold"}`}
-                    strokeWidth={1.5}
+                    className={`stroke-ink transition-[r] ${hoverPark === park.code ? "fill-paper" : "fill-gold"}`}
+                    strokeWidth={1}
                   />
                   <text
                     dy="0.35em"
                     textAnchor="middle"
-                    className={`font-sans text-[8.5px] font-medium ${hoverPark === park.code ? "fill-paper" : "fill-on-gold"}`}
+                    className={`font-sans text-[8.5px] font-medium fill-on-gold`}
                   >
                     {index + 1}
                   </text>
@@ -227,11 +223,11 @@ export function StateMap({
       </svg>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-ink-soft">
         <span>
-          <i className="mr-1.5 inline-block size-2.5 border border-pine-400 bg-pine-100 align-middle" />
+          <i className="mr-1.5 inline-block size-2.5 border border-gold-deep/50 bg-gold/20 align-middle" />
           {text.legendParks}
         </span>
         <span>
-          <i className="mr-1.5 inline-block size-2.5 border border-line bg-paper-deep align-middle" />
+          <i className="mr-1.5 inline-block size-2.5 border border-line bg-paper align-middle" />
           {text.legendNone}
         </span>
         {byState.has(CANADA) && (
@@ -239,7 +235,7 @@ export function StateMap({
             type="button"
             onClick={() => select(selected === CANADA ? null : CANADA)}
             aria-pressed={selected === CANADA}
-            className={`border px-2.5 py-1 tracking-[0.08em] transition-colors ${selected === CANADA ? "border-pine-500 bg-pine-500 text-paper" : "border-ink/25 hover:border-ink"}`}
+            className={`border px-2.5 py-1 tracking-[0.08em] transition-colors ${selected === CANADA ? "border-ink bg-ink text-gold" : "border-ink/20 hover:border-gold-deep"}`}
           >
             {text.canada} · {fill(text.parkCount, { n: byState.get(CANADA)!.length })}
           </button>
@@ -262,7 +258,7 @@ export function StateMap({
                   <button
                     type="button"
                     onClick={() => select(code)}
-                    className="border border-line px-2 py-1 text-[12px] transition-colors hover:border-pine-500 hover:text-pine-700"
+                    className="border border-line px-2 py-1 text-[12px] transition-colors hover:border-gold-deep hover:text-ink"
                   >
                     {stateNames[code]} <span className="tabular-nums text-mute">{byState.get(code)?.length}</span>
                   </button>
@@ -296,7 +292,7 @@ export function StateMap({
                       >
                         <span
                           className={`mt-1 inline-flex size-5 items-center justify-center rounded-full text-[10px] tabular-nums transition-colors ${
-                            hoverPark === park.code ? "bg-ink text-paper" : "bg-gold text-on-gold"
+                            hoverPark === park.code ? "bg-ink text-gold" : "bg-gold text-on-gold"
                           } ${park.at ? "" : "invisible"}`}
                         >
                           {index + 1}
