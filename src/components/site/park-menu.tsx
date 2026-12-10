@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconChevronRight, IconClose, IconMenu } from "@/components/icons";
-import { type MenuPark, StateMap, type StateMapText } from "@/components/site/state-map";
+import { IconArrowRight, IconClose, IconMenu } from "@/components/icons";
+import { type MenuPark, ParksMapMenu, type ParksMapText } from "@/components/site/state-map";
 
 /** 菜单里的公园和地图要用的：公园在哪几个州、圆点在哪，州名，哪几块是海外领地 */
 export interface MenuParks {
@@ -13,7 +13,7 @@ export interface MenuParks {
   territories: string[];
 }
 
-export interface MenuText extends StateMapText {
+export interface MenuText extends ParksMapText {
   parks: string;
   plan: string;
   when: string;
@@ -22,76 +22,13 @@ export interface MenuText extends StateMapText {
   prices: string;
   rankings: string;
   start: string;
-  allParks: string;
-  inSeason: string;
+  /** 手机菜单里“按州找国家公园”下面的一行说明 */
+  byStateNote: string;
   menu: string;
-  close: string;
   account: string;
 }
 
-/** 宽屏页头的“公园”：悬停或点击展开一张美国地图，点州看州里的公园（12-09 以前是按片区列出所有公园） */
-export function ParksMenu({
-  locale,
-  menu,
-  text,
-  onOpenChange,
-}: {
-  locale: string;
-  menu: MenuParks;
-  text: MenuText;
-  /** 展开时页头改成实色，免得透明页头压在大图上看不清 */
-  onOpenChange: (open: boolean) => void;
-}) {
-  const [open, setOpenState] = useState(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const setOpen = (value: boolean) => {
-    clearTimeout(closeTimer.current);
-    setOpenState(value);
-    onOpenChange(value);
-  };
-
-  // 按 Esc 关掉
-  const closeOnEscape = useEffectEvent(() => setOpen(false));
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeOnEscape();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  return (
-    <div
-      className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => {
-        // 鼠标从按钮移到面板中间有段空隙，稍等一下再关
-        closeTimer.current = setTimeout(() => setOpen(false), 180);
-      }}
-    >
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen(!open)}
-        className="nav-line inline-flex items-center gap-1.5"
-      >
-        {text.parks}
-        <IconChevronRight className={`text-[10px] transition-transform ${open ? "-rotate-90" : "rotate-90"}`} />
-      </button>
-      {open && (
-        <div className="fixed inset-x-0 top-16 z-50 border-b border-line bg-paper text-ink shadow-[0_18px_40px_-24px_rgb(28_27_24/0.45)]">
-          <div className="mx-auto max-w-[1600px] px-10 pt-7 pb-7 tracking-normal whitespace-normal">
-            <StateMap locale={locale} {...menu} text={text} onNavigate={() => setOpen(false)} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** 手机和平板页头的菜单：全屏展开，行程、开始规划、各个页面和所有公园 */
+/** 手机和平板页头的菜单：全屏展开，行程、开始规划、各个页面；公园按州找，点了打开和电脑上同一张全屏地图 */
 export function MobileMenu({
   locale,
   wordmark,
@@ -161,7 +98,19 @@ export function MobileMenu({
                 {text.account}
               </Link>
             </div>
-            <StateMap locale={locale} {...menu} text={text} onNavigate={close} compact />
+            <ParksMapMenu
+              locale={locale}
+              menu={menu}
+              text={text}
+              onNavigate={close}
+              className="flex w-full items-center justify-between border border-ink/25 px-4 py-4 text-left transition-colors hover:border-gold-deep"
+            >
+              <span>
+                <span className="block font-serif text-lg">{text.byState}</span>
+                <span className="mt-1 block text-[12px] text-ink-soft">{text.byStateNote}</span>
+              </span>
+              <IconArrowRight className="shrink-0 text-gold-deep" />
+            </ParksMapMenu>
           </nav>
         </div>,
           document.body,

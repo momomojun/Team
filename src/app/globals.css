@@ -713,64 +713,114 @@ body {
   }
 }
 
-/* 页头“公园”菜单的美国地图（src/components/site/state-map.tsx，12-09）：有国家公园的州浅绿、能点，悬停时稍微抬起来；
-   没有的米灰、不抬；点中的州复制一份画在最上面，升起来、带阴影，公园圆点跟着它一起 */
+/* 页头“公园”的全屏美国地图（src/components/site/state-map.tsx，12-09 起）。配色是墨、和纸、金（12-10 仓库主人：绿色不够高级，要日式克制的奢华）：
+   没有国家公园的州近乎留白，只描一条细线；有国家公园的州是从金色淡出来的砂色，悬停时深一点、稍微抬起；
+   展开的州复制一份画在最上面，墨色、金色细边，公园圆点像金箔一样点在上面 */
 .us-state {
-  stroke-width: 0.8;
+  --map-park: color-mix(in srgb, var(--color-gold) 20%, var(--color-paper));
+  --map-park-hover: color-mix(in srgb, var(--color-gold) 34%, var(--color-paper));
+  --map-park-line: color-mix(in srgb, var(--color-gold-deep) 55%, var(--color-paper));
+  stroke-width: 0.7;
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    fill 0.2s ease,
-    opacity 0.25s ease,
-    transform 0.25s ease;
+    fill 0.3s ease,
+    opacity 0.35s ease,
+    transform 0.3s ease;
 }
-.us-state-park {
-  fill: var(--color-pine-100);
-  stroke: var(--color-pine-400);
-  cursor: pointer;
-}
-.us-state-park:hover,
-.us-state-park:focus-visible {
-  fill: var(--color-pine-200);
-  transform: translateY(-2px);
+/* 鼠标点击不画浏览器默认的蓝色焦点框（州能用键盘选，所以带着 tabIndex）；键盘选中时描一圈墨色细线 */
+.us-state:focus {
   outline: none;
 }
+.us-state-park {
+  fill: var(--map-park);
+  stroke: var(--map-park-line);
+  cursor: pointer;
+}
+.us-state-park:hover {
+  fill: var(--map-park-hover);
+  transform: translateY(-2px);
+}
+.us-state-park:focus-visible {
+  fill: var(--map-park-hover);
+  stroke: var(--color-ink);
+  stroke-width: 1.4;
+}
 .us-state-none {
-  fill: var(--color-paper-deep);
+  fill: var(--color-paper);
   stroke: var(--color-line);
   cursor: default;
 }
-.us-state-raise {
+@media (prefers-reduced-motion: reduce) {
+  .us-state,
+  .us-full-zoom {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* 宽屏：悬停的州放大、抬起（数字和组件里的 RAISE_SCALE、RAISE_LIFT 一样），带一层很淡的影子；线从圆点画出去（pathLength=1，按 dashoffset 画），
+   卡片随后依次浮上来。手机：整张图平移放大到点中的州（.us-full-zoom，transform 写在组件里），州墨色金边（.us-full-focus） */
+.us-full-zoom {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.us-full-focus > path {
+  fill: var(--color-ink);
+  stroke: var(--color-gold);
+  stroke-width: 1;
+}
+.us-full-raise {
   transform-box: fill-box;
-  transform-origin: 50% 70%;
-  transform: translateY(-16px) scale(1.1);
-  filter: drop-shadow(0 16px 12px rgb(26 21 14 / 0.35));
-  animation: us-state-raise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: center;
+  transform: translateY(-10px) scale(1.12);
+  filter: drop-shadow(0 20px 18px rgb(26 21 14 / 0.24));
+  animation: us-full-raise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-/* 阿拉斯加、夏威夷和两块领地画在小框里，圆点挤在一起：点中时放大得多，像弹出一张卡片（往地图里面放大，不出边） */
-.us-raise-alaska {
-  transform-origin: 0% 100%;
-  transform: translate(6px, -10px) scale(1.7);
+.us-full-raise > path {
+  fill: var(--color-ink);
+  stroke: var(--color-gold);
+  stroke-width: 1;
 }
-.us-raise-hawaii {
-  transform-origin: 40% 100%;
-  transform: translateY(-10px) scale(2);
-}
-.us-raise-vi,
-.us-raise-as {
-  transform-origin: 100% 50%;
-  transform: translateY(-6px) scale(2.4);
-}
-@keyframes us-state-raise {
+@keyframes us-full-raise {
   from {
     transform: translateY(0) scale(1);
     filter: drop-shadow(0 0 0 rgb(26 21 14 / 0));
   }
 }
+.us-full-line path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: us-full-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation-delay: inherit;
+}
+.us-full-line circle {
+  opacity: 0;
+  animation: fade 0.3s ease forwards;
+  animation-delay: calc(0.4s);
+}
+@keyframes us-full-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.us-full-card {
+  animation: us-full-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes us-full-card {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .us-state,
-  .us-state-raise {
+  .us-full-raise,
+  .us-full-line path,
+  .us-full-line circle,
+  .us-full-card {
     animation: none;
-    transition: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
