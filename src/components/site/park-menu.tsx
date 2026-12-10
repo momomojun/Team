@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { IconArrowRight, IconChevronRight, IconClose, IconMenu } from "@/components/icons";
-import { otherName } from "@/i18n/format";
+import { IconChevronRight, IconClose, IconMenu } from "@/components/icons";
+import { type MenuPark, StateMap, type StateMapText } from "@/components/site/state-map";
 
-export interface MenuRegion {
-  id: string;
-  label: string;
-  parks: { code: string; nameZh: string; nameEn: string; bestMonths: number[] }[];
+/** 菜单里的公园和地图要用的：公园在哪几个州、圆点在哪，州名，哪几块是海外领地 */
+export interface MenuParks {
+  parks: MenuPark[];
+  stateNames: Record<string, string>;
+  territories: string[];
 }
 
-export interface MenuText {
+export interface MenuText extends StateMapText {
   parks: string;
   plan: string;
   when: string;
@@ -28,55 +29,21 @@ export interface MenuText {
   account: string;
 }
 
-const noSubscribe = () => () => {};
-/** 当前月份只在浏览器里算（页面是静态生成的），服务端渲染时不显示“当季” */
-const useMonth = () =>
-  useSyncExternalStore(
-    noSubscribe,
-    () => new Date().getMonth() + 1,
-    () => null,
-  );
-
-function ParkLink({
-  locale,
-  park,
-  month,
-  inSeasonLabel,
-  onNavigate,
-}: {
-  locale: string;
-  park: MenuRegion["parks"][number];
-  month: number | null;
-  inSeasonLabel: string;
-  onNavigate: () => void;
-}) {
-  return (
-    <Link href={`/${locale}/parks/${park.code}`} onClick={onNavigate} className="group block py-1">
-      <span className="font-serif text-lg leading-tight transition-colors group-hover:text-clay-700">{park.nameZh}</span>
-      {month !== null && park.bestMonths.includes(month) && (
-        <span className="ml-2 align-middle text-[10px] tracking-[0.1em] text-clay-700">{inSeasonLabel}</span>
-      )}
-      <span className="block text-[10px] tracking-[0.14em] text-mute uppercase">{otherName(park.nameZh, park.nameEn)}</span>
-    </Link>
-  );
-}
-
-/** 宽屏页头的“公园”：悬停或点击展开，按片区列出所有公园，不用回首页往下翻 */
+/** 宽屏页头的“公园”：悬停或点击展开一张美国地图，点州看州里的公园（12-09 以前是按片区列出所有公园） */
 export function ParksMenu({
   locale,
-  regions,
+  menu,
   text,
   onOpenChange,
 }: {
   locale: string;
-  regions: MenuRegion[];
+  menu: MenuParks;
   text: MenuText;
   /** 展开时页头改成实色，免得透明页头压在大图上看不清 */
   onOpenChange: (open: boolean) => void;
 }) {
   const [open, setOpenState] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const month = useMonth();
   const setOpen = (value: boolean) => {
     clearTimeout(closeTimer.current);
     setOpenState(value);
@@ -115,35 +82,8 @@ export function ParksMenu({
       </button>
       {open && (
         <div className="fixed inset-x-0 top-16 z-50 border-b border-line bg-paper text-ink shadow-[0_18px_40px_-24px_rgb(28_27_24/0.45)]">
-          <div className="mx-auto grid max-w-[1600px] grid-cols-4 gap-x-10 gap-y-8 px-10 pt-9 pb-6 tracking-normal whitespace-normal xl:grid-cols-7">
-            {regions.map((region) => (
-              <div key={region.id}>
-                <p className="eyebrow text-mute">{region.label}</p>
-                <ul className="mt-3 space-y-2">
-                  {region.parks.map((park) => (
-                    <li key={park.code}>
-                      <ParkLink
-                        locale={locale}
-                        park={park}
-                        month={month}
-                        inSeasonLabel={text.inSeason}
-                        onNavigate={() => setOpen(false)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <div className="mx-auto flex max-w-[1600px] justify-end px-10 pb-7">
-            <Link
-              href={`/${locale}/parks`}
-              onClick={() => setOpen(false)}
-              className="link-line inline-flex items-center gap-2 text-xs tracking-[0.12em]"
-            >
-              {text.allParks}
-              <IconArrowRight />
-            </Link>
+          <div className="mx-auto max-w-[1600px] px-10 pt-7 pb-7 tracking-normal whitespace-normal">
+            <StateMap locale={locale} {...menu} text={text} onNavigate={() => setOpen(false)} />
           </div>
         </div>
       )}
@@ -155,16 +95,15 @@ export function ParksMenu({
 export function MobileMenu({
   locale,
   wordmark,
-  regions,
+  menu,
   text,
 }: {
   locale: string;
   wordmark: string;
-  regions: MenuRegion[];
+  menu: MenuParks;
   text: MenuText;
 }) {
   const [open, setOpen] = useState(false);
-  const month = useMonth();
 
   // 菜单打开时后面的页面不跟着滚
   useEffect(() => {
@@ -222,18 +161,7 @@ export function MobileMenu({
                 {text.account}
               </Link>
             </div>
-            {regions.map((region) => (
-              <div key={region.id}>
-                <p className="eyebrow border-b border-line pb-2 text-mute">{region.label}</p>
-                <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 md:grid-cols-4">
-                  {region.parks.map((park) => (
-                    <li key={park.code}>
-                      <ParkLink locale={locale} park={park} month={month} inSeasonLabel={text.inSeason} onNavigate={close} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <StateMap locale={locale} {...menu} text={text} onNavigate={close} compact />
           </nav>
         </div>,
           document.body,
