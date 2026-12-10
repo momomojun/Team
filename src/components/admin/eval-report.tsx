@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import type { AdminLang } from "./architecture-diagram";
-import { EVAL_ROUNDS, FINETUNE, GATES, KIND_LABEL, MODEL_COMPARE, MODEL_MATRIX, SOFT, TEST_LAYERS, type CompareRow, type EvalKind } from "@/data/eval-history";
+import { EVAL_ROUNDS, FINETUNE, FINETUNE_FLOW, GATES, KIND_LABEL, MODEL_COMPARE, MODEL_MATRIX, SOFT, TEST_LAYERS, type CompareRow, type EvalKind } from "@/data/eval-history";
 
 const TEXT = {
   zh: {
@@ -38,6 +38,7 @@ const TEXT = {
     suite: "评测组",
     finetune: "微调前后：在学校集群上微调本机模型",
     finetuneNote: "12-09，三个模型一个一个训：同一份训练数据，只学 Intake（从一句话里摘条件），LoRA。每格是“原版 → 微调后”，绿色是变好的",
+    ftFlow: "流程：三个模型走的是同一条路（照组员画的 Qwen4 流程图重画）",
     ftGpu: "训练",
     ftParams: "训练的参数",
     ftEval: "怎么评测",
@@ -82,6 +83,7 @@ const TEXT = {
     suite: "Suite",
     finetune: "Before and after fine-tuning on the school cluster",
     finetuneNote: "12-09, three models trained one at a time on the same data, Intake only (pulling conditions out of one message), with LoRA. Each cell is “base → fine-tuned”; green means better",
+    ftFlow: "Workflow: all three models took the same path (redrawn from a teammate's Qwen4 diagram)",
     ftGpu: "Training",
     ftParams: "Trained parameters",
     ftEval: "How it was evaluated",
@@ -258,6 +260,44 @@ export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }
       </Section>
 
       <Section id="finetune" title={t.finetune} note={t.finetuneNote}>
+        <p className="eyebrow mt-8 text-mute">{t.ftFlow}</p>
+        <ol className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {FINETUNE_FLOW.map((step, i) => {
+            const last = i === FINETUNE_FLOW.length - 1;
+            const rowEnd = i % 3 === 2;
+            return (
+              <li
+                key={step.en}
+                className={`relative flex min-h-[15rem] flex-col p-7 ${last ? "bg-pine-800 text-paper" : "border border-line bg-paper shadow-[0_18px_36px_-30px_rgb(26_21_14/0.5)]"}`}
+              >
+                <div className="flex items-baseline gap-4">
+                  <span className={`font-serif text-[3.2rem] leading-none tabular-nums ${last ? "text-gold" : "text-gold/80"}`}>{String(i + 1).padStart(2, "0")}</span>
+                  <h3 className="font-serif text-[1.6rem] leading-tight">{zh ? step.zh : step.en}</h3>
+                </div>
+                <span className={`mt-4 block h-px w-12 ${last ? "bg-gold/60" : "bg-gold-deep/50"}`} />
+                <p className={`mt-4 text-[14px] leading-7 ${last ? "text-pine-100" : "text-ink-soft"}`}>{zh ? step.detailZh : step.detailEn}</p>
+                {step.perModel && (
+                  <dl className={`mt-auto pt-5 ${last ? "" : "text-[13px]"}`}>
+                    {FINETUNE.models.map((model, m) => (
+                      <div
+                        key={model.name}
+                        className={`flex items-baseline justify-between gap-3 border-t py-1.5 ${last ? "border-paper/15" : "border-line/70"}`}
+                      >
+                        <dt className={`text-[12.5px] ${last ? "text-pine-200" : "text-mute"}`}>{model.name.replace("-A3B", "")}</dt>
+                        <dd className={`tabular-nums ${last ? `font-serif ${m === 2 ? "text-[1.55rem] text-gold" : "text-[1.15rem]"}` : ""}`}>{step.perModel![m]}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {!rowEnd && !last && (
+                  <span aria-hidden className="absolute top-1/2 -right-[13px] z-10 hidden size-[22px] -translate-y-1/2 place-items-center rounded-full border border-gold-deep/40 bg-paper text-[12px] text-gold-deep lg:grid">
+                    →
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
