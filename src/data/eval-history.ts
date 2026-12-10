@@ -1897,12 +1897,12 @@ export const EVAL_ROUNDS: EvalRound[] = [
   "summaryEn": "OpenRouter released a free Muse Ember 1.1; we compared it with Nemotron 3.5 Super, the second model in production, on the six suites used for fine-tuning, with the code unchanged and live calls. Accuracy is close: 149/152 vs 148/152 on the four single-sentence suites, 31/50 each on hard-v3 (Muse got 2 conversations fully right), and Nemotron 2 more on compare-v1 (28 vs 26). Speed is not: Muse takes about 2 s per single sentence and 10.5 s per multi-turn turn, Nemotron 8–12 s and 40 s, 70 s at worst. Muse adds things the user never said more often (10 caught on compare-v1). The misses both share match the four models of Dec 8 and need data and code fixes. Muse suits the OpenRouter slot with Nemotron kept behind it; the production order was not changed this time.",
   "results": [
     {
-      "suite": "intake-v1 · holdout-v1 · holdout-v2 · regional-v1",
+      "suite": "单句四套（开发 · v1 · v2 · 各地）",
       "model": "Muse Ember 1.1",
       "score": "25 · 38 · 70 · 16（/25 · /40 · /70 · /17）"
     },
     {
-      "suite": "intake-v1 · holdout-v1 · holdout-v2 · regional-v1",
+      "suite": "单句四套（开发 · v1 · v2 · 各地）",
       "model": "Nemotron 3.5 Super",
       "score": "24 · 37 · 70 · 17"
     },
@@ -1922,7 +1922,7 @@ export const EVAL_ROUNDS: EvalRound[] = [
       "score": "10.5 s、40.7 s"
     },
     {
-      "suite": "同一套题以前的成绩（hard-v3 轮 · compare-v1 组）",
+      "suite": "以前的成绩（hard-v3 轮 · compare-v1 组）",
       "model": "Gemini / Qwen3.5 35B 微调后 / Qwen4 35B",
       "score": "32·26、38·28、34·28"
     }
