@@ -84,7 +84,7 @@ export const en: Dictionary = {
     canada: "Canadian Rockies",
   },
   home: {
-    heroTitle: "Every park has its season. Be there for it.",
+    heroTitle: "Nature Sets the Pace.",
     searchLabel: "Search parks, or describe your trip",
     searchPlaceholder: "Plan a trip in one sentence",
     searchPlan: "Plan this trip",

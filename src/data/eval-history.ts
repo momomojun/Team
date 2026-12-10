@@ -37,7 +37,7 @@ export const TEST_LAYERS = [
   { nameZh: "回放门禁", nameEn: "Replay gates", count: "11 组", countEn: "11 suites", whatZh: "回放录好的模型回答跑完整的 Copilot，低于基线不能合并；有三组回放的是 Gemini（线上模型）录的", whatEn: "Replays recorded model answers through the whole Copilot; below baseline blocks the merge; three suites replay Gemini (the production model)", command: "ci.yml" },
   { nameZh: "引擎对照真实行程", nameEn: "Engine vs real trips", count: "73 + 110", whatZh: "73 条博主和 NPS 的真实行程、110 条按论文方法打分的请求，都是门禁", whatEn: "73 creator and NPS itineraries and 110 paper-style scored requests, both gated", command: "npm run eval:routes · eval:quality" },
   { nameZh: "软要求题", nameEn: "Soft-wish cases", count: "30 + 20", whatZh: "多 agent 对照调度员：30 道有软要求、20 道对照题（一半英文）", whatEn: "Multi-agent vs dispatcher: 30 with soft wishes, 20 controls (half English)", command: "python eval/soft.py" },
-  { nameZh: "换模型对照", nameEn: "Model comparisons", count: "4 个", countEn: "4 models", whatZh: "同一套题换本机、云端模型跑，用真模型、不回放", whatEn: "The same suites on local and cloud models, live, not replayed", command: "--record" },
+  { nameZh: "换模型对照", nameEn: "Model comparisons", count: "10 个", countEn: "10 models", whatZh: "同一套题换本机、云端模型跑，用真模型、不回放；另有 3 个本机模型微调前后的对比", whatEn: "The same suites on local and cloud models, live, not replayed; plus before/after for 3 fine-tuned local models", command: "--record" },
 ] as const;
 
 /** 门禁：和 PR 评论表的“这次”一样（copilot/eval/pr_summary.py 写的） */
@@ -245,6 +245,88 @@ export const MODEL_MATRIX = {
  * 每格是 [原版, 微调后]；null 是没测。4B、35B 在本机 Ollama 上测（Q4_K_M），Qwen4 在集群上测（bf16、Transformers），
  * Qwen4 的两套多轮只有原版（12-08 本机 Ollama 的录音）。数字照 copilot/eval/RESULTS.md 12-09 的三节
  */
+/**
+ * 后台最上面的“各模型对比”（12-10 仓库主人：要一眼看到各个模型的对比和微调前后）：一行一个模型，同一套题。
+ * 数字照抄 RESULTS.md：12-08 hard-v3 / compare-v1、12-09 三个模型的微调、12-10 Muse 对照 Nemotron、12-06 blind-v1；
+ * old 里的列是 12 月以前在旧代码上测的（10-19、10-20、10-28、11-22），只能大致比。加了新模型、新一轮就在这里补
+ */
+export type CompareCol = "dev" | "v1" | "v2" | "regional" | "blind" | "hard" | "compare";
+
+export interface CompareRow {
+  name: string;
+  roleZh: string;
+  roleEn: string;
+  /** 微调后的那一行：和上一行（原版）比，变好的格子标绿 */
+  finetuned?: boolean;
+  cells: Partial<Record<CompareCol, string>>;
+  old?: CompareCol[];
+  singleZh: string;
+  singleEn?: string;
+  turn?: string;
+}
+
+export const MODEL_COMPARE: {
+  columns: { key: CompareCol; zh: string; en: string; total: string }[];
+  groups: { zh: string; en: string; rows: CompareRow[] }[];
+  notesZh: string[];
+  notesEn: string[];
+} = {
+  columns: [
+    { key: "dev", zh: "单句 · 开发集", en: "Intake · dev", total: "25" },
+    { key: "v1", zh: "单句 · 没见过 v1", en: "Held-out v1", total: "40" },
+    { key: "v2", zh: "单句 · 没见过 v2", en: "Held-out v2", total: "70" },
+    { key: "regional", zh: "各地写法", en: "Regional wording", total: "17" },
+    { key: "blind", zh: "盲测 blind-v1", en: "Blind blind-v1", total: "100" },
+    { key: "hard", zh: "普通人长对话 hard-v3（轮）", en: "Everyday travelers hard-v3 (turns)", total: "50" },
+    { key: "compare", zh: "中英对照 compare-v1（段）", en: "Bilingual compare-v1 (cases)", total: "30" },
+  ],
+  groups: [
+    {
+      zh: "线上：按顺序轮，前一个出错换下一个",
+      en: "Production: tried in order, falling back on errors",
+      rows: [
+        { name: "Gemini 3.5 Flash Lite", roleZh: "线上第 1 · 免费", roleEn: "1st · free", cells: { dev: "25/25", v1: "39/40", regional: "17/17", blind: "82/100", hard: "32/50", compare: "26/30" }, old: ["dev", "v1", "regional"], singleZh: "约 1 s", turn: "10.0 s" },
+        { name: "Nemotron 3.5 Super", roleZh: "线上第 2 · OpenRouter 免费", roleEn: "2nd · OpenRouter free", cells: { dev: "24/25", v1: "37/40", v2: "70/70", regional: "17/17", hard: "31/50", compare: "28/30" }, singleZh: "8–12 s", turn: "40.7 s" },
+        { name: "Qwen3.8 27B", roleZh: "线上第 3 · Groq 免费", roleEn: "3rd · Groq free", cells: { v1: "38/40" }, old: ["v1"], singleZh: "约 0.5 s" },
+        { name: "DeepSeek Flash", roleZh: "线上第 4 · 付费备用", roleEn: "4th · paid fallback", cells: { dev: "23/25", v1: "34/40", regional: "16/17", blind: "83/100" }, old: ["dev", "v1", "regional"], singleZh: "约 0.6 s" },
+      ],
+    },
+    {
+      zh: "试过、没放上线",
+      en: "Tried, not in production",
+      rows: [
+        { name: "Muse Ember 1.1", roleZh: "OpenRouter 免费（12-10 新测）", roleEn: "OpenRouter free (tested Dec 10)", cells: { dev: "25/25", v1: "38/40", v2: "70/70", regional: "16/17", hard: "31/50", compare: "26/30" }, singleZh: "2–2.5 s", turn: "10.5 s" },
+        { name: "GPT-4.1 mini", roleZh: "付费，key 没额度了", roleEn: "Paid, key out of credit", cells: { dev: "24/25", v1: "38/40", regional: "17/17" }, old: ["dev", "v1", "regional"], singleZh: "约 1 s" },
+      ],
+    },
+    {
+      zh: "本机（Ollama，线上最后一个兜底）",
+      en: "Local (Ollama, the last fallback)",
+      rows: [
+        { name: "Qwen3.5 35B-A3B", roleZh: "本机兜底（现在用的）", roleEn: "Local fallback (current)", cells: { dev: "25/25", v1: "38/40", v2: "70/70", regional: "17/17", hard: "37/50", compare: "26/30" }, singleZh: "3.4 s", turn: "9.9 s" },
+        { name: "Qwen3.5 35B-A3B", roleZh: "微调后", roleEn: "Fine-tuned", finetuned: true, cells: { dev: "25/25", v1: "38/40", v2: "70/70", regional: "17/17", hard: "38/50", compare: "28/30" }, singleZh: "2.4 s" },
+        { name: "Qwen3.5 4B", roleZh: "内存不够时用", roleEn: "When memory is short", cells: { dev: "25/25", v1: "37/40", v2: "70/70", regional: "17/17", hard: "33/50", compare: "24/30" }, singleZh: "2.3–8.9 s", turn: "3.4 s" },
+        { name: "Qwen3.5 4B", roleZh: "微调后", roleEn: "Fine-tuned", finetuned: true, cells: { dev: "25/25", v1: "38/40", v2: "70/70", regional: "17/17", hard: "36/50", compare: "27/30" }, singleZh: "1.2 s" },
+        { name: "Qwen4 35B-A3B", roleZh: "试过，没换", roleEn: "Tried, not switched", cells: { dev: "24/25", v1: "38/40", v2: "68/70", regional: "17/17", hard: "34/50", compare: "28/30" }, singleZh: "5.0–5.6 s", turn: "14.1 s" },
+        { name: "Qwen4 35B-A3B", roleZh: "微调后（集群上测）", roleEn: "Fine-tuned (on the cluster)", finetuned: true, cells: { dev: "25/25", v1: "38/40", v2: "70/70", regional: "17/17" }, singleZh: "4.0–4.3 s" },
+        { name: "gpt-oss 20B", roleZh: "试过，没用", roleEn: "Tried, not used", cells: { dev: "23/25", v1: "36/40", v2: "69/70", regional: "17/17" }, old: ["dev", "v1", "v2", "regional"], singleZh: "约 4.8 s" },
+      ],
+    },
+  ],
+  notesZh: [
+    "最公平的是 hard-v3 和 compare-v1：12-08 以后才写的、先提交期望再跑，所有模型用的是同一份代码。单句四套（开发集、v1、v2、各地）是照着本机 4B 的错改过代码的，大家都接近满分，拉不开差距。",
+    "带 † 的是 12 月以前在旧代码上测的（Gemini、DeepSeek、GPT-4.1 mini 的单句是 10 月，gpt-oss 20B 是 11-22），只能大致比。空着的是没测。",
+    "hard-v3 所有模型都在 31–38 轮：错的大多是资料里没有的（怀孕和火山气体、园里吃饭、签证、蚊子），换模型解决不了，要补资料和代码。",
+    "单句耗时是每次调用的中位数；本机的和机器、显卡忙不忙有关。Qwen4 的单句和微调后的成绩是在学校集群上不压缩测的，和本机 Ollama 的不完全一样。",
+  ],
+  notesEn: [
+    "hard-v3 and compare-v1 are the fairest: written after Dec 8, expectations committed before the first run, and every model ran the same code. The four single-sentence suites (dev, v1, v2, regional) had code fixed against the local 4B's misses, so everyone scores near the top and they barely separate models.",
+    "Cells marked † were measured before December on older code (Gemini, DeepSeek and GPT-4.1 mini single-sentence scores in October, gpt-oss 20B on Nov 22), so compare them only roughly. Blank means not run.",
+    "Every model lands between 31 and 38 turns on hard-v3: most misses are things our data doesn't cover (pregnancy and volcanic gas, food in the park, visas, mosquitoes), which a different model can't fix.",
+    "Single-sentence time is the median per call; local numbers depend on the machine and how busy the GPU is. Qwen4's single-sentence scores and its fine-tuned scores were measured unquantized on the school cluster, not in local Ollama.",
+  ],
+};
+
 export const FINETUNE = {
   models: [
     { name: "Qwen3.5 4B", pr: 156, gpuZh: "一张 A100 · 16 分钟", gpuEn: "one A100 · 16 min", paramsZh: "3000 万（0.67%）", paramsEn: "30M (0.67%)", evalZh: "压成 Q4，本机 Ollama", evalEn: "Quantized to Q4, local Ollama" },

@@ -84,7 +84,7 @@ const zhHans = {
     canada: "加拿大落基山",
   },
   home: {
-    heroTitle: "在对的季节，抵达对的风景",
+    heroTitle: "由自然定义节奏",
     searchLabel: "搜公园，或者说一句你的行程",
     searchPlaceholder: "说一句话，一键排好整趟行程",
     searchPlan: "一键排行程",

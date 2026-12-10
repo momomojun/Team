@@ -760,28 +760,25 @@ body {
 }
 
 /* 宽屏：悬停的州放大、抬起（数字和组件里的 RAISE_SCALE、RAISE_LIFT 一样），带一层很淡的影子；线从圆点画出去（pathLength=1，按 dashoffset 画），
-   卡片随后依次浮上来。手机：整张图平移放大到点中的州（.us-full-zoom，transform 写在组件里），州墨色金边（.us-full-focus） */
+   卡片随后依次浮上来。手机：整张图平移放大到点中的州（.us-full-zoom，transform 写在组件里）。选中的州是深一点的和纸金、金色描边（.us-full-focus、.us-full-raise；12-10 以前是墨色，在浅色地图上太重） */
 .us-full-zoom {
   transform-box: view-box;
   transform-origin: 0 0;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.us-full-focus > path {
-  fill: var(--color-ink);
-  stroke: var(--color-gold);
-  stroke-width: 1;
-}
+
 .us-full-raise {
   transform-box: fill-box;
   transform-origin: center;
   transform: translateY(-10px) scale(1.12);
-  filter: drop-shadow(0 20px 18px rgb(26 21 14 / 0.24));
+  filter: drop-shadow(0 16px 16px rgb(26 21 14 / 0.16));
   animation: us-full-raise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+.us-full-focus > path,
 .us-full-raise > path {
-  fill: var(--color-ink);
-  stroke: var(--color-gold);
-  stroke-width: 1;
+  fill: color-mix(in srgb, var(--color-gold) 46%, var(--color-paper));
+  stroke: var(--color-gold-deep);
+  stroke-width: 1.2;
 }
 @keyframes us-full-raise {
   from {
