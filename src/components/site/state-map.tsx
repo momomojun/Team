@@ -219,6 +219,37 @@ function layout(
     }
     if (!moved) break;
   }
+  // 推不开的（州在屏幕角上、公园又多，比如阿拉斯加 8 座：卡片被屏幕边挡住、越推越挤）：
+  // 不重叠的卡片留在原处，剩下的在屏幕上找离原位置最近、不压别的卡片也不压州的空位
+  const clash = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.abs(a.x - b.x) < CARD_W + GAP && Math.abs(a.y - b.y) < CARD_H + GAP;
+  const onState = (x: number, y: number) =>
+    !(x + CARD_W / 2 <= ax0 - GAP || x - CARD_W / 2 >= ax1 + GAP || y + CARD_H / 2 <= ay0 - GAP || y - CARD_H / 2 >= ay1 + GAP);
+  const kept: Card[] = [];
+  const stuck: Card[] = [];
+  for (const card of cards) (kept.some((other) => clash(card, other)) ? stuck : kept).push(card);
+  if (stuck.length) {
+    const STEP = 12;
+    const [x0, x1] = [clampX(-Infinity), clampX(Infinity)];
+    const [y0, y1] = [clampY(-Infinity), clampY(Infinity)];
+    for (const card of stuck) {
+      let best: [number, number] | null = null;
+      let bestCost = Infinity;
+      for (let x = x0; x <= x1; x += STEP) {
+        for (let y = y0; y <= y1; y += STEP) {
+          if (kept.some((other) => clash({ x, y }, other))) continue;
+          // 压住州的位置只在实在没地方时才用
+          const cost = (x - card.x) ** 2 + (y - card.y) ** 2 + (onState(x, y) ? 1e9 : 0);
+          if (cost < bestCost) {
+            bestCost = cost;
+            best = [x, y];
+          }
+        }
+      }
+      if (best) [card.x, card.y] = best;
+      kept.push(card);
+    }
+  }
   return cards;
 }
 
