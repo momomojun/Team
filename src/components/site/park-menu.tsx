@@ -14,6 +14,9 @@ export interface MenuParks {
 }
 
 export interface MenuText extends StateMapText {
+  /** 全屏版地图（state-map-full.tsx，12-10 和下拉版并排对比） */
+  parksFull: string;
+  hoverHint: string;
   parks: string;
   plan: string;
   when: string;

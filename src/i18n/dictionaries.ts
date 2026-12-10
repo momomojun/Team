@@ -41,6 +41,8 @@ const zhHans = {
     noParks: "{state}没有国家公园",
     noParksNote: "地图上浅色的州都没有国家公园。点有颜色的州看看。",
     allStates: "所有州",
+    parksFull: "公园 · 全屏",
+    hoverHint: "{states} 个州和 {territories} 块海外领地有国家公园。把鼠标停在一个州上，看州里的公园；点一下可以钉住，按 Esc 放开。",
     legendParks: "有国家公园",
     legendNone: "没有国家公园",
     territory: "海外领地",

@@ -41,6 +41,8 @@ export const en: Dictionary = {
     noParks: "{state} has no national park",
     noParksNote: "The pale states on the map have no national park. Try a shaded one.",
     allStates: "All states",
+    parksFull: "Parks · full screen",
+    hoverHint: "{states} states and {territories} territories have a national park. Rest the pointer on a state to see its parks; click to pin it, Esc to let go.",
     legendParks: "Has a national park",
     legendNone: "No national park",
     territory: "Territory",

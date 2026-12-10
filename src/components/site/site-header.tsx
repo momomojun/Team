@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { MobileMenu, ParksMenu, type MenuParks, type MenuText } from "@/components/site/park-menu";
+import { FullscreenParksMenu } from "@/components/site/state-map-full";
 import { TripNavLink } from "@/components/trip/trip-nav-link";
 import type { Locale } from "@/i18n/config";
 
@@ -120,6 +121,8 @@ export function SiteHeader({
             </Link>
             <nav className="hidden items-center gap-7 font-serif text-[15px] tracking-[0.04em] lg:flex xl:gap-9">
               <ParksMenu locale={locale} menu={menu} text={text} onOpenChange={setMenuOpen} />
+              {/* 12-10 仓库主人要对比两个版本：下拉的地图（上面）和全屏的地图，选定以后删掉一个 */}
+              <FullscreenParksMenu locale={locale} menu={menu} text={text} label={text.parksFull} />
               <NavLink href={`/${locale}/when`} label={text.when} active={pathname === `/${locale}/when`} />
               <NavLink
                 href={`/${locale}/activities`}

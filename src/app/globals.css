@@ -790,3 +790,59 @@ body {
     transition: none;
   }
 }
+
+/* 页头“公园”的全屏版（src/components/site/state-map-full.tsx，12-10）：悬停的州放大、抬起（数字和组件里的 RAISE_SCALE、RAISE_LIFT 一样），
+   墨色金边；线从圆点画出去（pathLength=1，按 dashoffset 画），卡片随后依次浮上来 */
+.us-full-raise {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translateY(-10px) scale(1.12);
+  filter: drop-shadow(0 20px 18px rgb(26 21 14 / 0.24));
+  animation: us-full-raise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.us-full-raise > path {
+  fill: var(--color-ink);
+  stroke: var(--color-gold);
+  stroke-width: 1;
+}
+@keyframes us-full-raise {
+  from {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 0 rgb(26 21 14 / 0));
+  }
+}
+.us-full-line path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: us-full-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation-delay: inherit;
+}
+.us-full-line circle {
+  opacity: 0;
+  animation: fade 0.3s ease forwards;
+  animation-delay: calc(0.4s);
+}
+@keyframes us-full-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.us-full-card {
+  animation: us-full-card 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes us-full-card {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .us-full-raise,
+  .us-full-line path,
+  .us-full-line circle,
+  .us-full-card {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}

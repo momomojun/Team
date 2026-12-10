@@ -23,6 +23,8 @@ export interface MenuPark {
   /** 圆点在地图上的位置（viewBox 坐标）；加拿大的是 null */
   at: [number, number] | null;
   site: boolean;
+  /** 卡片上的照片（代表景点的第一张，500px 宽）；全屏版的地图用 */
+  photo?: string;
 }
 
 export interface StateMapText {
@@ -42,7 +44,7 @@ export interface StateMapText {
   allParks: string;
 }
 
-const CANADA = "canada";
+export const CANADA = "canada";
 
 const noSubscribe = () => () => {};
 /** 当前月份只在浏览器里算（页面是静态生成的），服务端渲染时不显示“当季” */
@@ -54,7 +56,7 @@ export const useMonth = () =>
   );
 
 /** 打开菜单时才下载州界；下载过一次模块就缓存着，再打开不用等 */
-function useStates() {
+export function useStates() {
   const [states, setStates] = useState<UsMapState[] | null>(null);
   useEffect(() => {
     let alive = true;

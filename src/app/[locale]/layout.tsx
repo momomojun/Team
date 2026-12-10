@@ -6,6 +6,7 @@ import { OfflineBanner, ServiceWorkerRegister } from "@/components/site/offline"
 import { PageTransition } from "@/components/site/page-transition";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { attractions } from "@/data/attractions";
 import { isSite, parks, regionOrder } from "@/data/parks";
 import { hasLocale, locales } from "@/i18n/config";
 import { localize } from "@/i18n/convert";
@@ -57,6 +58,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           states,
           at: parkPoint(park, states),
           site: isSite(park),
+          // 全屏版地图卡片上的照片：代表景点的第一张，用 500px 宽的缩略图
+          photo: attractions.find((attraction) => attraction.id === park.hero)?.photo?.url.replace("/960px-", "/500px-"),
         };
       }),
     stateNames: Object.fromEntries(
@@ -99,6 +102,8 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
             noParks: dict.nav.noParks,
             noParksNote: dict.nav.noParksNote,
             allStates: dict.nav.allStates,
+            parksFull: dict.nav.parksFull,
+            hoverHint: dict.nav.hoverHint,
             legendParks: dict.nav.legendParks,
             legendNone: dict.nav.legendNone,
             territory: dict.nav.territory,
