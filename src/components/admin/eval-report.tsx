@@ -5,7 +5,7 @@
  */
 import Link from "next/link";
 import type { AdminLang } from "./architecture-diagram";
-import { EVAL_ROUNDS, FINETUNE, GATES, KIND_LABEL, MODEL_MATRIX, SOFT, TEST_LAYERS, type EvalKind } from "@/data/eval-history";
+import { EVAL_ROUNDS, FINETUNE, GATES, KIND_LABEL, MODEL_COMPARE, MODEL_MATRIX, SOFT, TEST_LAYERS, type CompareRow, type EvalKind } from "@/data/eval-history";
 
 const TEXT = {
   zh: {
@@ -25,10 +25,18 @@ const TEXT = {
     afterFix: "修了 S07、S13 以后",
     caught: (n: number) => `模型编了 ${n} 条，代码核对拦下`,
     invented: (n: number) => `无中生有 ${n} 题`,
-    models: "本机模型对照",
-    modelsNote: "同一套题换模型跑：Qwen3.5 4B（原来的）、Qwen3.5 35B-A3B（现在默认）、gpt-oss 20B；粗体是这一行最好的",
+    compare: "各模型对比",
+    compareNote: "同一套题换模型跑，一行一个模型；粗体是这一列最好的（一半以上并列最高就不标），“微调后”那一行绿色是比原版好的",
+    colModel: "模型",
+    colRole: "在哪用",
+    colSingle: "单句耗时",
+    colTurn: "长对话每轮",
+    oldMark: "12 月以前在旧代码上测的",
+    jump: "跳到",
+    models: "本机模型的更多项目（11-22）",
+    modelsNote: "多轮对话、读公告、回答问题这些只在本机三个模型上比过：Qwen3.5 4B、Qwen3.5 35B-A3B、gpt-oss 20B；粗体是这一行最好的",
     suite: "评测组",
-    finetune: "在学校集群上微调本机模型",
+    finetune: "微调前后：在学校集群上微调本机模型",
     finetuneNote: "12-09，三个模型一个一个训：同一份训练数据，只学 Intake（从一句话里摘条件），LoRA。每格是“原版 → 微调后”，绿色是变好的",
     ftGpu: "训练",
     ftParams: "训练的参数",
@@ -61,10 +69,18 @@ const TEXT = {
     afterFix: "after fixing S07 and S13",
     caught: (n: number) => `${n} invented by the model, caught by the code check`,
     invented: (n: number) => `${n} invented`,
-    models: "Local models compared",
-    modelsNote: "The same suites on Qwen3.5 4B (before), Qwen3.5 35B-A3B (now the default) and gpt-oss 20B; bold is the best in each row",
+    compare: "All models compared",
+    compareNote: "The same suites run on each model, one row per model; bold is the best in each column (not marked when more than half tie for the top), and green in a “fine-tuned” row means better than the base model",
+    colModel: "Model",
+    colRole: "Role",
+    colSingle: "Per sentence",
+    colTurn: "Per long-chat turn",
+    oldMark: "measured before December on older code",
+    jump: "Jump to",
+    models: "More local-model comparisons (Nov 22)",
+    modelsNote: "Multi-turn, alert reading and Q&A were only compared on three local models: Qwen3.5 4B, Qwen3.5 35B-A3B and gpt-oss 20B; bold is the best in each row",
     suite: "Suite",
-    finetune: "Fine-tuning the local models on the school cluster",
+    finetune: "Before and after fine-tuning on the school cluster",
     finetuneNote: "12-09, three models trained one at a time on the same data, Intake only (pulling conditions out of one message), with LoRA. Each cell is “base → fine-tuned”; green means better",
     ftGpu: "Training",
     ftParams: "Trained parameters",
@@ -82,9 +98,9 @@ const TEXT = {
   },
 } as const;
 
-function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+function Section({ id, title, note, children }: { id?: string; title: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="mt-16">
+    <section id={id} className="mt-16 scroll-mt-24">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line pb-3">
         <h2 className="font-serif text-2xl">{title}</h2>
         {note && <p className="max-w-3xl text-[11px] leading-5 text-mute">{note}</p>}
@@ -132,6 +148,77 @@ function value(score: string): number | null {
   return num ? Number(score) : null;
 }
 
+/** 各模型对比的一格：12 月以前测的加 †，最好的粗体，微调后比原版好的标绿 */
+function CompareTable({ t, zh }: { t: (typeof TEXT)[AdminLang]; zh: boolean }) {
+  const cols = MODEL_COMPARE.columns;
+  const allRows = MODEL_COMPARE.groups.flatMap((group) => group.rows);
+  const best = new Map(
+    cols.map((col) => {
+      const nums = allRows.map((row) => (row.cells[col.key] ? value(row.cells[col.key]!) : null)).filter((n): n is number => n !== null);
+      const top = Math.max(...nums);
+      // 一半以上都是最高分（单句那几套大家都接近满分）就不加粗，免得整列都是粗体
+      return [col.key, nums.length > 1 && nums.filter((n) => n === top).length * 2 <= nums.length ? top : null] as const;
+    }),
+  );
+  return (
+    <div className="mt-4 overflow-x-auto">
+      <table className="w-full min-w-[1080px] border-collapse text-sm">
+        <thead>
+          <tr className="border-b border-line align-bottom">
+            <th className="eyebrow py-2.5 pr-4 text-left font-normal text-mute">{t.colModel}</th>
+            <th className="eyebrow py-2.5 pr-4 text-left font-normal text-mute">{t.colRole}</th>
+            {cols.map((col) => (
+              <th key={col.key} className="py-2.5 pr-3 text-right text-[11px] leading-4 font-normal text-mute">
+                {zh ? col.zh : col.en}
+                <span className="block tabular-nums">/{col.total}</span>
+              </th>
+            ))}
+            <th className="py-2.5 pr-3 text-right text-[11px] leading-4 font-normal text-mute">{t.colSingle}</th>
+            <th className="py-2.5 text-right text-[11px] leading-4 font-normal text-mute">{t.colTurn}</th>
+          </tr>
+        </thead>
+        {MODEL_COMPARE.groups.map((group) => (
+          <tbody key={group.en}>
+            <tr>
+              <td colSpan={cols.length + 4} className="eyebrow pt-6 pb-2 text-gold-deep">
+                {zh ? group.zh : group.en}
+              </td>
+            </tr>
+            {group.rows.map((row, index) => {
+              const base: CompareRow | undefined = row.finetuned ? group.rows[index - 1] : undefined;
+              return (
+                <tr key={`${row.name}-${index}`} className={`border-b border-line/60 ${row.finetuned ? "bg-paper-deep/60" : ""}`}>
+                  <td className={`py-2 pr-4 whitespace-nowrap ${row.finetuned ? "pl-4 text-ink-soft" : "font-medium"}`}>{row.finetuned ? `↳ ${zh ? "微调后" : "fine-tuned"}` : row.name}</td>
+                  <td className="py-2 pr-4 text-[12px] whitespace-nowrap text-mute">{row.finetuned ? "" : zh ? row.roleZh : row.roleEn}</td>
+                  {cols.map((col) => {
+                    const cell = row.cells[col.key];
+                    if (!cell) return <td key={col.key} className="py-2 pr-3 text-right text-line">—</td>;
+                    const old = row.old?.includes(col.key);
+                    const isBest = best.get(col.key) !== null && value(cell) === best.get(col.key);
+                    const better = base?.cells[col.key] ? (value(cell) ?? 0) > (value(base.cells[col.key]!) ?? 0) : false;
+                    return (
+                      <td
+                        key={col.key}
+                        title={old ? t.oldMark : undefined}
+                        className={`py-2 pr-3 text-right whitespace-nowrap tabular-nums ${isBest ? "font-semibold" : ""} ${better ? "text-pine-600" : old ? "text-mute" : ""}`}
+                      >
+                        {cell}
+                        {old && <sup className="ml-0.5 text-[9px]">†</sup>}
+                      </td>
+                    );
+                  })}
+                  <td className="py-2 pr-3 text-right text-[12px] whitespace-nowrap tabular-nums text-ink-soft">{zh ? row.singleZh : (row.singleEn ?? row.singleZh.replace("约 ", "~"))}</td>
+                  <td className="py-2 text-right text-[12px] whitespace-nowrap tabular-nums text-ink-soft">{row.turn ?? ""}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+
 export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }) {
   const t = TEXT[lang];
   const zh = lang === "zh";
@@ -145,91 +232,32 @@ export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }
       <h1 className="mt-4 font-serif text-[clamp(2.2rem,4vw,3.4rem)] leading-tight">{t.heading}</h1>
       <p className="mt-3 max-w-3xl text-sm leading-7 text-ink-soft">{t.intro}</p>
 
-      <Section title={t.layers} note={t.layersNote}>
-        <div className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-          {TEST_LAYERS.map((layer) => (
-            <div key={layer.nameEn} className="border-b border-line py-4">
-              <p className="eyebrow text-mute">{zh ? layer.nameZh : layer.nameEn}</p>
-              <p className="mt-2 font-serif text-[1.9rem] leading-none tabular-nums">{zh ? layer.count : ("countEn" in layer ? layer.countEn : layer.count)}</p>
-              <p className="mt-2 text-[12px] leading-5 text-ink-soft">{zh ? layer.whatZh : layer.whatEn}</p>
-              <p className="mt-1 text-[11px] text-mute">
-                <code>{layer.command}</code>
-              </p>
-            </div>
+      <nav className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-soft">
+        <span className="eyebrow text-mute">{t.jump}</span>
+        {([
+          ["compare", t.compare],
+          ["finetune", t.finetune],
+          ["soft", t.soft],
+          ["gates", t.gates],
+          ["layers", t.layers],
+          ["rounds", t.rounds],
+        ] as const).map(([id, label]) => (
+          <a key={id} href={`#${id}`} className="link-line">
+            {label}
+          </a>
+        ))}
+      </nav>
+
+      <Section id="compare" title={t.compare} note={t.compareNote}>
+        <CompareTable t={t} zh={zh} />
+        <ul className="mt-4 max-w-4xl list-disc space-y-1.5 pl-5 text-[12.5px] leading-6 text-ink-soft">
+          {(zh ? MODEL_COMPARE.notesZh : MODEL_COMPARE.notesEn).map((note) => (
+            <li key={note}>{note}</li>
           ))}
-        </div>
+        </ul>
       </Section>
 
-      <Section title={t.soft} note={t.softNote}>
-        <div className="mt-6 grid gap-x-12 gap-y-8 lg:grid-cols-2">
-          <div>
-            <p className="text-[13px] font-medium">{t.softV1}</p>
-            {SOFT.v1.map((row) => (
-              <div key={row.model} className="mt-3">
-                <p className="eyebrow text-mute">{row.model}</p>
-                <Bar label={t.dispatcher} passed={row.dispatcher} total={SOFT.v1Total} tone="mute" />
-                <Bar label={t.team} passed={row.team} total={SOFT.v1Total} tone="pine" />
-                {row.teamFixed !== undefined && row.teamFixed !== row.team && (
-                  <Bar label={`${t.team} · ${t.afterFix}`} passed={row.teamFixed} total={SOFT.v1Total} tone="clay" />
-                )}
-              </div>
-            ))}
-          </div>
-          <div>
-            <p className="text-[13px] font-medium">{t.softV2}</p>
-            {SOFT.v2.length === 0 && <p className="mt-3 text-sm text-mute">—</p>}
-            {SOFT.v2.map((row) => (
-              <div key={row.model} className="mt-3">
-                <p className="eyebrow text-mute">{row.model}</p>
-                <Bar label={t.dispatcher} passed={row.dispatcher} total={SOFT.v2Total} tone="mute" />
-                <Bar
-                  label={t.team}
-                  passed={row.team}
-                  total={SOFT.v2Total}
-                  tone="pine"
-                  sub={[row.invented > 0 ? t.invented(row.invented) : "", row.caught > 0 ? t.caught(row.caught) : ""].filter(Boolean).join(" · ") || undefined}
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
-
-      <Section title={t.models} note={t.modelsNote}>
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line">
-                <th className="eyebrow py-2.5 pr-4 text-left font-normal text-mute">{t.suite}</th>
-                {MODEL_MATRIX.models.map((model) => (
-                  <th key={model} className="eyebrow py-2.5 pr-4 text-right font-normal whitespace-nowrap text-mute">
-                    {model}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {MODEL_MATRIX.rows.map((row) => {
-                const numbers = row.values.map(value);
-                const best = Math.max(...numbers.map((n) => n ?? -Infinity));
-                return (
-                  <tr key={row.suiteEn} className="border-b border-line/60">
-                    <td className="py-2 pr-4 text-ink-soft">{zh ? row.suiteZh : row.suiteEn}</td>
-                    {row.values.map((cell, index) => (
-                      <td key={index} className={`py-2 pr-4 text-right tabular-nums ${numbers[index] === best && numbers.filter((n) => n === best).length < numbers.filter((n) => n !== null).length ? "font-semibold" : ""}`}>
-                        {cell}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="mt-3 text-[11px] leading-5 text-mute">{zh ? MODEL_MATRIX.speedZh : MODEL_MATRIX.speedEn}</p>
-      </Section>
-
-      <Section title={t.finetune} note={t.finetuneNote}>
+      <Section id="finetune" title={t.finetune} note={t.finetuneNote}>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
@@ -286,7 +314,42 @@ export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }
         </ul>
       </Section>
 
-      <Section title={t.gates} note={t.gatesNote}>
+      <Section id="soft" title={t.soft} note={t.softNote}>
+        <div className="mt-6 grid gap-x-12 gap-y-8 lg:grid-cols-2">
+          <div>
+            <p className="text-[13px] font-medium">{t.softV1}</p>
+            {SOFT.v1.map((row) => (
+              <div key={row.model} className="mt-3">
+                <p className="eyebrow text-mute">{row.model}</p>
+                <Bar label={t.dispatcher} passed={row.dispatcher} total={SOFT.v1Total} tone="mute" />
+                <Bar label={t.team} passed={row.team} total={SOFT.v1Total} tone="pine" />
+                {row.teamFixed !== undefined && row.teamFixed !== row.team && (
+                  <Bar label={`${t.team} · ${t.afterFix}`} passed={row.teamFixed} total={SOFT.v1Total} tone="clay" />
+                )}
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="text-[13px] font-medium">{t.softV2}</p>
+            {SOFT.v2.length === 0 && <p className="mt-3 text-sm text-mute">—</p>}
+            {SOFT.v2.map((row) => (
+              <div key={row.model} className="mt-3">
+                <p className="eyebrow text-mute">{row.model}</p>
+                <Bar label={t.dispatcher} passed={row.dispatcher} total={SOFT.v2Total} tone="mute" />
+                <Bar
+                  label={t.team}
+                  passed={row.team}
+                  total={SOFT.v2Total}
+                  tone="pine"
+                  sub={[row.invented > 0 ? t.invented(row.invented) : "", row.caught > 0 ? t.caught(row.caught) : ""].filter(Boolean).join(" · ") || undefined}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Section>
+
+      <Section id="gates" title={t.gates} note={t.gatesNote}>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
@@ -309,7 +372,56 @@ export function EvalReport({ lang, locale }: { lang: AdminLang; locale: string }
         </div>
       </Section>
 
-      <Section title={t.rounds} note={t.roundsNote}>
+      <Section id="layers" title={t.layers} note={t.layersNote}>
+        <div className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+          {TEST_LAYERS.map((layer) => (
+            <div key={layer.nameEn} className="border-b border-line py-4">
+              <p className="eyebrow text-mute">{zh ? layer.nameZh : layer.nameEn}</p>
+              <p className="mt-2 font-serif text-[1.9rem] leading-none tabular-nums">{zh ? layer.count : ("countEn" in layer ? layer.countEn : layer.count)}</p>
+              <p className="mt-2 text-[12px] leading-5 text-ink-soft">{zh ? layer.whatZh : layer.whatEn}</p>
+              <p className="mt-1 text-[11px] text-mute">
+                <code>{layer.command}</code>
+              </p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="local" title={t.models} note={t.modelsNote}>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line">
+                <th className="eyebrow py-2.5 pr-4 text-left font-normal text-mute">{t.suite}</th>
+                {MODEL_MATRIX.models.map((model) => (
+                  <th key={model} className="eyebrow py-2.5 pr-4 text-right font-normal whitespace-nowrap text-mute">
+                    {model}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {MODEL_MATRIX.rows.map((row) => {
+                const numbers = row.values.map(value);
+                const best = Math.max(...numbers.map((n) => n ?? -Infinity));
+                return (
+                  <tr key={row.suiteEn} className="border-b border-line/60">
+                    <td className="py-2 pr-4 text-ink-soft">{zh ? row.suiteZh : row.suiteEn}</td>
+                    {row.values.map((cell, index) => (
+                      <td key={index} className={`py-2 pr-4 text-right tabular-nums ${numbers[index] === best && numbers.filter((n) => n === best).length < numbers.filter((n) => n !== null).length ? "font-semibold" : ""}`}>
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-mute">{zh ? MODEL_MATRIX.speedZh : MODEL_MATRIX.speedEn}</p>
+      </Section>
+
+      <Section id="rounds" title={t.rounds} note={t.roundsNote}>
         <ol className="mt-2">
           {rounds.map((round) => (
             <li key={`${round.date}-${round.titleEn}`} className="grid gap-x-8 gap-y-2 border-b border-line py-6 lg:grid-cols-[11rem_1fr_1.1fr]">

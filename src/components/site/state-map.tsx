@@ -641,7 +641,7 @@ function ParksMap({
                         </g>
                       ))
                     : list.map((park) =>
-                        park.at ? <circle key={park.code} cx={park.at[0]} cy={park.at[1]} r={3.2} className="fill-gold stroke-ink" strokeWidth={0.6} /> : null,
+                        park.at ? <circle key={park.code} cx={park.at[0]} cy={park.at[1]} r={3.2} className="fill-ink stroke-paper" strokeWidth={1} /> : null,
                       )}
                 </g>
               )}
@@ -732,7 +732,7 @@ function ParksMap({
             data-state={CANADA}
             onClick={() => pin(CANADA)}
             aria-pressed={active === CANADA}
-            className={`border px-2.5 py-1 tracking-[0.08em] transition-colors ${active === CANADA ? "border-ink bg-ink text-gold" : "border-ink/20 hover:border-gold-deep"}`}
+            className={`border px-2.5 py-1 tracking-[0.08em] transition-colors ${active === CANADA ? "border-gold-deep bg-gold/30 text-ink" : "border-ink/20 hover:border-gold-deep"}`}
           >
             {text.canada} · {fill(text.parkCount, { n: byState.get(CANADA)!.length })}
           </button>
