@@ -519,6 +519,8 @@ export function Planner({
       pool: [],
     }));
   };
+  /** “重排剩余行程”从哪天起（“按实际进度调整”里选的今天） */
+  const replanFrom = Math.min(today, Math.max(trip.days.length - 1, 0));
   const autoPlan = () => {
     if (plannedCount > 0 && !window.confirm(t.autoPlanConfirm)) return;
     runPlan(0);
@@ -677,17 +679,19 @@ export function Planner({
     ...(hasStops ? [] : [{ id: "plan-wizard", label: t.nav.wizard }]),
     ...(hasStops ? [{ id: "plan-overview", label: t.nav.overview }] : []),
     ...(emptyTrip ? [] : trip.days).map((_, day) => ({ id: `plan-day-${day}`, label: fill(t.day, { n: day + 1 }), color: dayColor(day) })),
+    // 12-10 改版：看行程 → 加景点 → 要提前订的、攻略说明 → 路上的准备（补给、机票租车、预算）→ 带走行程 → 从头来
+    { id: "plan-add", label: t.nav.add },
+    ...(bookingItems.length > 0 || bookingOthers.length > 0 ? [{ id: "plan-bookings", label: t.nav.bookings }] : []),
+    ...(trip.guide && allIds.length > 0 ? [{ id: "plan-guide", label: t.nav.guide }] : []),
     ...(hasStops
       ? [
           { id: "plan-supplies", label: t.nav.supplies },
           { id: "plan-flights", label: t.nav.flights },
           { id: "plan-budget", label: t.nav.budget },
+          { id: "plan-take", label: t.nav.take },
+          { id: "plan-wizard", label: t.nav.wizard },
         ]
       : []),
-    { id: "plan-add", label: t.nav.add },
-    ...(bookingItems.length > 0 || bookingOthers.length > 0 ? [{ id: "plan-bookings", label: t.nav.bookings }] : []),
-    ...(trip.guide && allIds.length > 0 ? [{ id: "plan-guide", label: t.nav.guide }] : []),
-    ...(hasStops ? [{ id: "plan-wizard", label: t.nav.wizard }] : []),
     // 宽屏时地图一直在右边，只有手机上地图在最下面，才需要跳过去
     ...(emptyTrip ? [] : [{ id: "plan-map", label: t.nav.map, mobileOnly: true }]),
   ];
@@ -1503,37 +1507,73 @@ export function Planner({
             ))}
           </select>
         </label>
-        <button type="button" className={buttonPrimary} onClick={autoPlan} disabled={allIds.length === 0}>
-          {t.autoPlan}
-        </button>
+        {/* 12-10 改版：这一条只放改行程的（日期、天数、加景点、住宿）；“全部重排”“清空”挪到页面最后的“从头来”，打印、离线、分享挪到“带走行程” */}
+        {hasStops ? (
+          <a href="#plan-add" className={buttonPrimary}>
+            {t.nav.add}
+          </a>
+        ) : (
+          <button type="button" className={buttonPrimary} onClick={() => runPlan(0)} disabled={allIds.length === 0}>
+            {t.poolPlace}
+          </button>
+        )}
         <button type="button" className={buttonSecondary} onClick={fillLodging} disabled={!hasEmptyNight} title={t.lodging.fillHint}>
           <IconBed className="text-sm" />
           {t.lodging.fillAll}
         </button>
+        {!trip.startDate && !trip.month && <p className="basis-full text-xs text-clay-700">{t.noDate}</p>}
+        {plannedCount > 0 && <p className="basis-full text-xs text-mute">{t.lodging.fillHint}</p>}
+        {!hasStops && shareBlock}
+      </div>
+    </>
+  );
+
+  const takeAlongBlock = hasStops ? (
+    <section id="plan-take" className={`${card} scroll-mt-32 space-y-5 p-6 print:hidden`}>
+      <div>
+        <h2 className="font-serif text-xl">{t.take}</h2>
+        <p className="mt-1 text-xs leading-6 text-mute">{t.takeIntro}</p>
+      </div>
+      <TripTools dataUrls={offlineUrls} text={text} />
+      <OfflineMaps
+        areas={dayViews.map((view) => ({
+          points: [
+            ...view.rows.map((row) => row.stop.start ?? row.stop),
+            ...[view.from, view.to].filter((lodging) => lodging !== undefined),
+          ].map((place) => ({ lat: place.lat, lon: place.lon })),
+        }))}
+        stopIds={dayViews.flatMap((view) => view.rows.map((row) => row.item.id))}
+        tripKey={dayViews.map((view) => [view.from?.id, ...view.rows.map((row) => row.item.id), view.to?.id].join(",")).join("|")}
+        text={text}
+      />
+      {shareBlock}
+    </section>
+  ) : null;
+
+  const restartBlock = hasStops ? (
+    <section className="border-t border-line pt-6 print:hidden">
+      <h2 className="font-serif text-xl">{t.restart}</h2>
+      <p className="mt-1 max-w-3xl text-xs leading-6 text-mute">{t.restartNote}</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="button" className={buttonSecondary} onClick={autoPlan} disabled={allIds.length === 0}>
+          {t.autoPlan}
+        </button>
+        <button
+          type="button"
+          className={buttonSecondary}
+          onClick={() => {
+            setWizardOpen(true);
+            requestAnimationFrame(() => document.getElementById("plan-wizard")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+          }}
+        >
+          {t.wizard.open}
+        </button>
         <button type="button" className={buttonSecondary} onClick={clearTrip} disabled={allIds.length === 0}>
           {t.clear}
         </button>
-        {!trip.startDate && !trip.month && <p className="basis-full text-xs text-clay-700">{t.noDate}</p>}
-        {plannedCount > 0 && <p className="basis-full text-xs text-mute">{t.lodging.fillHint}</p>}
-        {hasStops && <TripTools dataUrls={offlineUrls} text={text} />}
-        {hasStops && (
-          <OfflineMaps
-            areas={dayViews.map((view) => ({
-              points: [
-                ...view.rows.map((row) => row.stop.start ?? row.stop),
-                ...[view.from, view.to].filter((lodging) => lodging !== undefined),
-              ].map((place) => ({ lat: place.lat, lon: place.lon })),
-            }))}
-            stopIds={dayViews.flatMap((view) => view.rows.map((row) => row.item.id))}
-            tripKey={dayViews.map((view) => [view.from?.id, ...view.rows.map((row) => row.item.id), view.to?.id].join(",")).join("|")}
-            text={text}
-          />
-        )}
-        {shareBlock}
       </div>
-
-    </>
-  );
+    </section>
+  ) : null;
 
   return (
     <div className="space-y-10">
@@ -1653,9 +1693,20 @@ export function Planner({
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-14">
         <div className={`space-y-6 ${emptyTrip ? "lg:col-span-12" : "lg:col-span-7"}`}>
           {trip.pool.length > 0 && (
-            <section className="border border-dashed border-ink/30 p-6 print:hidden">
-              <h2 className="font-serif text-xl">{fill(t.pool, { n: trip.pool.length })}</h2>
-              <p className="mt-1 text-xs text-mute">{t.poolHint}</p>
+            <section
+              id="plan-pool"
+              className={`scroll-mt-32 p-6 print:hidden ${hasStops ? "border border-gold-deep bg-gold/10" : "border border-dashed border-ink/30"}`}
+            >
+              {/* 12-10 仓库主人：排好以后再加的景点放在这里，要点“重排剩余行程”才进每一天，原来不够显眼。排好了就醒目些、按钮直接放这里 */}
+              <h2 className="font-serif text-xl">{fill(hasStops ? t.poolNew : t.pool, { n: trip.pool.length })}</h2>
+              <p className="mt-1 text-xs leading-6 text-ink-soft">
+                {hasStops ? fill(t.poolNewHint, { day: replanFrom + 1 }) : t.poolHint}
+              </p>
+              {hasStops && (
+                <button type="button" className={`${buttonPrimary} mt-4`} onClick={() => runPlan(replanFrom)}>
+                  {t.poolPlace}
+                </button>
+              )}
               <ul className="mt-4 flex flex-wrap gap-2">
                 {trip.pool.map((id) => (
                   <li key={id} className="flex items-center gap-1 border border-line bg-paper py-1 pr-1 pl-3 text-xs">
@@ -1673,6 +1724,27 @@ export function Planner({
                 ))}
               </ul>
             </section>
+          )}
+
+          {/* 排好以后再加了景点：屏幕底下一直有一条提醒，在页面哪里加的都看得到 */}
+          {hasStops && trip.pool.length > 0 && (
+            <div
+              role="status"
+              className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 border border-gold-deep bg-paper py-2 pr-2 pl-4 text-sm shadow-[0_16px_36px_-18px_rgb(0_0_0/0.55)] print:hidden"
+            >
+              <span className="size-2 shrink-0 animate-pulse rounded-full bg-gold" aria-hidden />
+              <span className="truncate">{fill(t.poolBar, { n: trip.pool.length })}</span>
+              <button
+                type="button"
+                className="shrink-0 text-xs text-mute underline-offset-2 hover:text-ink hover:underline"
+                onClick={() => document.getElementById("plan-pool")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                {t.poolSee}
+              </button>
+              <button type="button" className={`${buttonPrimary} shrink-0`} onClick={() => runPlan(replanFrom)}>
+                {t.poolPlace}
+              </button>
+            </div>
           )}
 
           {plannedCount > 0 && (
@@ -1762,80 +1834,6 @@ export function Planner({
               />
             );
           })}
-
-          {plannedCount > 0 && trip.days.length > 1 && (
-            <section className={`${card} p-6 print:hidden`}>
-              <h2 className="font-serif text-xl">{t.replan}</h2>
-              <p className="mt-1 text-xs leading-6 text-mute">{t.replanHint}</p>
-              <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
-                <label className="flex items-center gap-2">
-                  {t.replanToday}
-                  <select
-                    value={Math.min(today, trip.days.length - 1)}
-                    onChange={(event) => setToday(Number(event.target.value))}
-                    className={select}
-                  >
-                    {trip.days.map((_, day) => (
-                      <option key={day} value={day}>
-                        {fill(t.day, { n: day + 1 })}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button type="button" className={buttonPrimary} onClick={() => runPlan(Math.min(today, trip.days.length - 1))}>
-                  {t.replanButton}
-                </button>
-              </div>
-            </section>
-          )}
-
-          {hasStops && (
-            <TripSupplies
-              origin={supplyOrigin}
-              stays={supplyStays}
-              entries={supplyEntries}
-              points={supplyPoints}
-              showOnMap={showSupplies}
-              onToggleMap={setShowSupplies}
-              updated={servicesUpdated}
-              text={text}
-            />
-          )}
-          {hasStops && (
-            <FlightsCar
-              prefs={prefs}
-              arrive={arriveAirport}
-              leave={leaveAirport}
-              fromTrip={Boolean(tripArrive)}
-              firstPark={firstPark}
-              lastPark={lastPark}
-              airports={airports}
-              outDate={outDate}
-              backDate={backDate}
-              sameDayReturn={sameDayReturn}
-              returnTime={lastReturn !== undefined ? formatClock(lastReturn, text.units.clock) : undefined}
-              monthOnly={trip.startDate ? null : (trip.month ?? null)}
-              formatDate={formatDate}
-              store={flightStore}
-              text={text}
-              locale={locale}
-            />
-          )}
-          {hasStops && (
-            <TripBudget
-              budget={budget}
-              prefs={prefs}
-              parkName={parkName}
-              stateName={(code) => t.budget.states[code] ?? code}
-              pickup={arriveAirport?.code}
-              rentalDays={rentalDays}
-              flightRoute={flightRoute}
-              distanceEstimated={distanceEstimated}
-              dayCount={trip.dayCount}
-              fuelDate={gasData?.date}
-              text={text}
-            />
-          )}
 
           <section id="plan-add" className={`scroll-mt-32 border-t border-line print:hidden ${emptyTrip ? "pt-10" : "pt-5"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1930,6 +1928,33 @@ export function Planner({
                 ))}
             </ul>
           </section>
+
+          {plannedCount > 0 && trip.days.length > 1 && (todayView || trip.days.some((day) => day.some((item) => item.status !== "planned"))) && (
+            <section className={`${card} p-6 print:hidden`}>
+              <h2 className="font-serif text-xl">{t.replan}</h2>
+              <p className="mt-1 text-xs leading-6 text-mute">{t.replanHint}</p>
+              <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+                <label className="flex items-center gap-2">
+                  {t.replanToday}
+                  <select
+                    value={Math.min(today, trip.days.length - 1)}
+                    onChange={(event) => setToday(Number(event.target.value))}
+                    className={select}
+                  >
+                    {trip.days.map((_, day) => (
+                      <option key={day} value={day}>
+                        {fill(t.day, { n: day + 1 })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className={buttonPrimary} onClick={() => runPlan(replanFrom)}>
+                  {t.replanButton}
+                </button>
+              </div>
+            </section>
+          )}
+
         </div>
 
         <div className={`lg:col-span-5 print:hidden ${emptyTrip ? "hidden" : ""}`}>
@@ -2100,6 +2125,62 @@ export function Planner({
         />
       )}
 
+      {/* 12-10 改版：路上的准备（补给、机票租车、预算）是出发前最后才看的，放在要提前订的和攻略说明后面 */}
+      {hasStops && (
+        <div className="space-y-6 lg:w-7/12">
+          {hasStops && (
+            <TripSupplies
+              origin={supplyOrigin}
+              stays={supplyStays}
+              entries={supplyEntries}
+              points={supplyPoints}
+              showOnMap={showSupplies}
+              onToggleMap={setShowSupplies}
+              updated={servicesUpdated}
+              text={text}
+            />
+          )}
+          {hasStops && (
+            <FlightsCar
+              prefs={prefs}
+              arrive={arriveAirport}
+              leave={leaveAirport}
+              fromTrip={Boolean(tripArrive)}
+              firstPark={firstPark}
+              lastPark={lastPark}
+              airports={airports}
+              outDate={outDate}
+              backDate={backDate}
+              sameDayReturn={sameDayReturn}
+              returnTime={lastReturn !== undefined ? formatClock(lastReturn, text.units.clock) : undefined}
+              monthOnly={trip.startDate ? null : (trip.month ?? null)}
+              formatDate={formatDate}
+              store={flightStore}
+              text={text}
+              locale={locale}
+            />
+          )}
+          {hasStops && (
+            <TripBudget
+              budget={budget}
+              prefs={prefs}
+              parkName={parkName}
+              stateName={(code) => t.budget.states[code] ?? code}
+              pickup={arriveAirport?.code}
+              rentalDays={rentalDays}
+              flightRoute={flightRoute}
+              distanceEstimated={distanceEstimated}
+              dayCount={trip.dayCount}
+              fuelDate={gasData?.date}
+              text={text}
+            />
+          )}
+
+        </div>
+      )}
+
+      {takeAlongBlock}
+      {restartBlock}
       {hasStops && wizardBlock}
 
       <p className="text-xs text-mute">{t.credit}</p>

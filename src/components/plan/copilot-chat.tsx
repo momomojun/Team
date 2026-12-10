@@ -402,6 +402,8 @@ export function CopilotChat({
   const status = available === null ? t.waking : available === false ? t.unavailable : null;
   const chatting = messages.length > 0;
   const hasTrip = trip.days.some((day) => day.length > 0);
+  // 12-10 改版：行程已经排好、这次还没开始聊时，不再占满第一屏，缩成一条“想改哪里直接说”，打开页面先看到自己的行程
+  const compact = hasTrip && !chatting;
   // 前面的对话收起来：只留最近一问一答（加上中间的提示）
   const hiddenCount = showEarlier ? 0 : Math.max(0, messages.length - RECENT);
   const visible = messages.slice(hiddenCount);
@@ -437,7 +439,7 @@ export function CopilotChat({
 
   // 还没开始时：白底的输入框（和首页的搜索框一样）；对话里：深色的输入框，和这一页一个颜色
   const composer = (
-    <form onSubmit={submit} className={`w-full ${chatting ? "" : "mt-10"}`}>
+    <form onSubmit={submit} className={`w-full ${chatting ? "" : compact ? "mt-5" : "mt-10"}`}>
       <div
         className={`flex items-end gap-2 p-2 transition-colors ${
           chatting
@@ -454,7 +456,7 @@ export function CopilotChat({
             onKeyDown={onKeyDown}
             rows={1}
             maxLength={2000}
-            placeholder={chatting ? (narrow ? t.dockHint : t.followUp) : t.placeholder}
+            placeholder={chatting || compact ? (narrow ? t.dockHint : t.followUp) : t.placeholder}
             className={`block max-h-52 min-h-12 w-full resize-none px-4 py-3 text-left font-serif text-base leading-6 focus:outline-none ${
               chatting ? "bg-transparent text-white placeholder:text-white/40" : "bg-white text-[#1a150e] placeholder:text-[#8a8278]"
             }`}
@@ -467,7 +469,7 @@ export function CopilotChat({
 
   const footer = (
     <p
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/65 ${chatting ? "mt-2.5 justify-between" : "mt-6 justify-center text-[13px]"}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/65 ${chatting || compact ? "mt-2.5 justify-between" : "mt-6 justify-center text-[13px]"}`}
       aria-live="polite"
     >
       {status ? (
@@ -511,7 +513,14 @@ export function CopilotChat({
           )
         )}
 
-        {!chatting ? (
+        {compact ? (
+          <div className="relative mx-auto flex max-w-3xl flex-col px-5 pt-28 pb-8 sm:px-8 sm:pt-32 sm:pb-10">
+            <p className="eyebrow text-clay-600">{t.name}</p>
+            <h1 className="mt-2 font-serif text-[clamp(1.4rem,2.4vw,1.9rem)] leading-tight text-balance">{t.editTitle}</h1>
+            {composer}
+            {footer}
+          </div>
+        ) : !chatting ? (
           <div className="relative mx-auto flex min-h-[560px] max-w-4xl flex-col items-center justify-center px-5 py-16 text-center sm:px-10 sm:py-24">
             <p className="eyebrow text-clay-600">{t.eyebrow}</p>
             <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.4rem)] leading-[1.12] text-balance [word-break:keep-all]">{t.title}</h1>
