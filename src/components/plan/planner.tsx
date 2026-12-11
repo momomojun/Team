@@ -1730,7 +1730,9 @@ export function Planner({
           {hasStops && trip.pool.length > 0 && (
             <div
               role="status"
-              className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 border border-gold-deep bg-paper py-2 pr-2 pl-4 text-sm shadow-[0_16px_36px_-18px_rgb(0_0_0/0.55)] print:hidden"
+              // 底下有 Copilot 的输入条时垫在它上面（--copilot-dock 是 copilot-chat.tsx 写的输入条高度）
+              style={{ bottom: "calc(var(--copilot-dock, 0px) + 1.25rem)" }}
+              className="fixed left-1/2 z-40 transition-[bottom] duration-300 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 border border-gold-deep bg-paper py-2 pr-2 pl-4 text-sm shadow-[0_16px_36px_-18px_rgb(0_0_0/0.55)] print:hidden"
             >
               <span className="size-2 shrink-0 animate-pulse rounded-full bg-gold" aria-hidden />
               <span className="truncate">{fill(t.poolBar, { n: trip.pool.length })}</span>
