@@ -28,7 +28,7 @@ import { withExtracted } from "@/lib/copilot/live";
 import type { BookingRule } from "@/data/bookings";
 import { bookingsForTrip } from "@/lib/booking";
 import { flightKey, useFlightStore } from "@/lib/flight-store";
-import { closedKind, generateTrip, guideParks } from "@/lib/generate-trip";
+import { closedKind, DAY_LIMIT, generateTrip, guideParks } from "@/lib/generate-trip";
 import { moonNight } from "@/lib/moon";
 import { byPopularity, popularRank } from "@/lib/popularity";
 import { CommonsImage } from "@/components/commons-image";
@@ -50,7 +50,7 @@ import { closureOn, lodgingOpenOn, seasonOf } from "@/lib/lodging-season";
 import { moveItem, setNight } from "@/lib/trip-edit";
 import { bestRoadDay, ROAD_LIKELY, roadFor } from "@/lib/roads";
 import { datedSchedule, runsOn, tourScheduleOf, tourSeason } from "@/lib/tours";
-import { planTrip } from "@/lib/trip-plan";
+import { placePool, planTrip } from "@/lib/trip-plan";
 import {
   MAX_DAYS,
   removeFromTrip,
@@ -521,6 +521,28 @@ export function Planner({
   };
   /** “重排剩余行程”从哪天起（“按实际进度调整”里选的今天） */
   const replanFrom = Math.min(today, Math.max(trip.days.length - 1, 0));
+  // 12-10：排好以后再加的景点放进最合适的那一天，已经排好的几天不打乱（见 trip-plan.ts 的 placePool）。
+  // 按 target 自己的日期、住处算：Copilot 换上的新行程（天数、住处可能都变了）也用它把用户手动加的景点放进去
+  const placeInto = (target: Trip, fromDay: number) => {
+    const stops = paceAdjusts(pace) ? new Map([...byId].map(([id, stop]) => [id, paced(stop)])) : byId;
+    const dateFor = (day: number) =>
+      target.startDate ? addDays(target.startDate, day) : target.month ? addDays(nominalDate(target.month), day) : null;
+    const sunFor = (day: number, stop: PlanStop) => {
+      const date = dateFor(day);
+      const park = parkByCode.get(stop.park);
+      const zone = stop.timeZone ?? park?.timeZone;
+      if (!date || !park || !zone) return NOMINAL_SUN;
+      const sun = sunTimes(date, park.lat, park.lon);
+      return sun.kind === "normal"
+        ? { sunrise: minutesOfDay(sun.sunrise, zone), sunset: minutesOfDay(sun.sunset, zone), zone }
+        : NOMINAL_SUN;
+    };
+    const limit = DAY_LIMIT[target.guide?.pace ?? "normal"];
+    return placePool(target, stops, sunFor, (night) => resolve(target.nights[night]), fromDay, dateFor, pace.drive, limit);
+  };
+  const placeNew = () =>
+    updateTrip((current: Trip) => ({ ...current, days: placeInto(current, replanFrom), pool: [] }));
+
   const autoPlan = () => {
     if (plannedCount > 0 && !window.confirm(t.autoPlanConfirm)) return;
     runPlan(0);
@@ -561,15 +583,38 @@ export function Planner({
   // 每天的“景点 + 当晚住处”，比较改了行程以后哪几天变了
   const daySignatures = (value: Trip) =>
     value.days.map((items, day) => `${items.map((item) => item.id).join(",")}|${value.nights[day + 1]?.id ?? ""}`);
+  // 每次要播都换一个 key（计数器，不用 Date.now：React 编译器的 lint 当它是在渲染时调用）
+  const tourSeq = useRef(0);
   const requestTour = (before: Trip | null, after: Trip) => {
     const days = changedDays(before ? daySignatures(before) : null, daySignatures(after));
-    if (days.length > 0) setTourRequest({ key: `${Date.now()}`, days });
+    if (days.length > 0) setTourRequest({ key: `tour-${++tourSeq.current}`, days });
   };
 
   // 对话框（Copilot）排出的行程：原样放进行程页。第一次换掉手里已有的行程前问一声，之后接着说改出来的直接换
   const copilotOwnsTrip = useRef(false);
-  const applyCopilotTrip = (next: Trip) => {
+  // Copilot 上一次排出来的景点：之后行程里多出来的就是用户在页面上自己加的
+  const copilotIds = useRef<Set<string>>(new Set());
+  const applyCopilotTrip = (incoming: Trip) => {
     if (!copilotOwnsTrip.current && allIds.length > 0 && !window.confirm(t.copilot.replaceConfirm)) return false;
+    // 12-10：Copilot 不知道用户在页面上自己加了哪些景点，接着改（“改成 4 天”）时整份换掉，加的景点就没了。
+    // 换上之前把它们带过去，放进新行程里最合适的那一天
+    const incomingIds = new Set(tripIds(incoming));
+    const kept = copilotOwnsTrip.current
+      ? allIds.filter((id) => !copilotIds.current.has(id) && !incomingIds.has(id) && byId.has(id))
+      : [];
+    const customStops = { ...trip.customStops, ...incoming.customStops };
+    const carried: Trip =
+      kept.length > 0
+        ? {
+            ...incoming,
+            pool: [...incoming.pool, ...kept],
+            ...(Object.keys(customStops).length > 0 ? { customStops } : {}),
+          }
+        : incoming;
+    const next = kept.length > 0 && carried.days.some((day) => day.length > 0)
+      ? { ...carried, days: placeInto(carried, 0), pool: [] }
+      : carried;
+    copilotIds.current = incomingIds;
     // 接着改的（Copilot 上一次排的）只播变了的那几天；第一次放进来的整趟都播
     requestTour(copilotOwnsTrip.current ? trip : null, next);
     copilotOwnsTrip.current = true;
@@ -1703,7 +1748,7 @@ export function Planner({
                 {hasStops ? fill(t.poolNewHint, { day: replanFrom + 1 }) : t.poolHint}
               </p>
               {hasStops && (
-                <button type="button" className={`${buttonPrimary} mt-4`} onClick={() => runPlan(replanFrom)}>
+                <button type="button" className={`${buttonPrimary} mt-4`} onClick={placeNew}>
                   {t.poolPlace}
                 </button>
               )}
@@ -1743,7 +1788,7 @@ export function Planner({
               >
                 {t.poolSee}
               </button>
-              <button type="button" className={`${buttonPrimary} shrink-0`} onClick={() => runPlan(replanFrom)}>
+              <button type="button" className={`${buttonPrimary} shrink-0`} onClick={placeNew}>
                 {t.poolPlace}
               </button>
             </div>
