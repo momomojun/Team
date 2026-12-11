@@ -1660,7 +1660,6 @@ const zhHans = {
     copilot: {
       eyebrow: "Copilot · 用一句话说需求",
       title: "说一句话，整趟行程替你排好",
-      editTitle: "行程排好了。想改哪里，直接说",
       intro:
         "哪天去哪、几点到、住哪、哪些景点那几天去不了，都按国家公园的开放日期算好。排完还能接着说“轻松一点”“第三晚住 Curry Village”“换成 9 月去”。",
       waking: "Copilot 正在唤醒，约 20–30 秒后就能发送",

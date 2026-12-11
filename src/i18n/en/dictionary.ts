@@ -1683,7 +1683,6 @@ export const en: Dictionary = {
     copilot: {
       eyebrow: "Copilot · just describe it",
       title: "Describe the trip. We'll plan every day of it",
-      editTitle: "Your trip is ready. Tell me what to change",
       intro:
         "Where to go each day, when to arrive, where to sleep, and which sights are closed on your dates, all worked out from the parks' own opening dates. Then keep going: “slow it down,” “stay at Curry Village on night 3,” “make it September instead.”",
       waking: "Waking the Copilot up; you can send in about 20–30 seconds",

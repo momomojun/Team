@@ -151,6 +151,8 @@ export function CopilotChat({
   // 上一次放进行程页的行程：只是回答问题、条件没变时不重新放（免得冲掉用户手动调整的）
   const lastTrip = useRef<string | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  /** 底部的输入条：它有多高写进 --copilot-dock，行程页别的浮条（“新加的景点还没排进行程”）垫在它上面，不重叠 */
+  const dockRef = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const dockInput = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -402,8 +404,6 @@ export function CopilotChat({
   const status = available === null ? t.waking : available === false ? t.unavailable : null;
   const chatting = messages.length > 0;
   const hasTrip = trip.days.some((day) => day.length > 0);
-  // 12-10 改版：行程已经排好、这次还没开始聊时，不再占满第一屏，缩成一条“想改哪里直接说”，打开页面先看到自己的行程
-  const compact = hasTrip && !chatting;
   // 前面的对话收起来：只留最近一问一答（加上中间的提示）
   const hiddenCount = showEarlier ? 0 : Math.max(0, messages.length - RECENT);
   const visible = messages.slice(hiddenCount);
@@ -439,7 +439,7 @@ export function CopilotChat({
 
   // 还没开始时：白底的输入框（和首页的搜索框一样）；对话里：深色的输入框，和这一页一个颜色
   const composer = (
-    <form onSubmit={submit} className={`w-full ${chatting ? "" : compact ? "mt-5" : "mt-10"}`}>
+    <form onSubmit={submit} className={`w-full ${chatting ? "" : "mt-10"}`}>
       <div
         className={`flex items-end gap-2 p-2 transition-colors ${
           chatting
@@ -456,7 +456,7 @@ export function CopilotChat({
             onKeyDown={onKeyDown}
             rows={1}
             maxLength={2000}
-            placeholder={chatting || compact ? (narrow ? t.dockHint : t.followUp) : t.placeholder}
+            placeholder={chatting ? (narrow ? t.dockHint : t.followUp) : t.placeholder}
             className={`block max-h-52 min-h-12 w-full resize-none px-4 py-3 text-left font-serif text-base leading-6 focus:outline-none ${
               chatting ? "bg-transparent text-white placeholder:text-white/40" : "bg-white text-[#1a150e] placeholder:text-[#8a8278]"
             }`}
@@ -469,7 +469,7 @@ export function CopilotChat({
 
   const footer = (
     <p
-      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/65 ${chatting || compact ? "mt-2.5 justify-between" : "mt-6 justify-center text-[13px]"}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-white/65 ${chatting ? "mt-2.5 justify-between" : "mt-6 justify-center text-[13px]"}`}
       aria-live="polite"
     >
       {status ? (
@@ -490,6 +490,28 @@ export function CopilotChat({
 
   const noticeMessage = notice !== null ? messages.find((message) => message.id === notice) : undefined;
   const showDock = available === true && offscreen && (chatting || hasTrip);
+  useEffect(() => {
+    const root = document.documentElement;
+    const dock = dockRef.current;
+    if (!showDock || !dock) {
+      root.style.setProperty("--copilot-dock", "0px");
+      return;
+    }
+    // 输入条高度 + 离屏幕底边的距离（bottom-3 / sm:bottom-6）
+    const update = () => root.style.setProperty("--copilot-dock", `${Math.ceil(window.innerHeight - dock.getBoundingClientRect().top)}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(dock);
+    // 输入条是滑进来的（dock-in），滑完再量一次
+    dock.addEventListener("animationend", update);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      dock.removeEventListener("animationend", update);
+      window.removeEventListener("resize", update);
+      root.style.setProperty("--copilot-dock", "0px");
+    };
+  }, [showDock]);
 
   return (
     <>
@@ -513,14 +535,7 @@ export function CopilotChat({
           )
         )}
 
-        {compact ? (
-          <div className="relative mx-auto flex max-w-3xl flex-col px-5 pt-28 pb-8 sm:px-8 sm:pt-32 sm:pb-10">
-            <p className="eyebrow text-clay-600">{t.name}</p>
-            <h1 className="mt-2 font-serif text-[clamp(1.4rem,2.4vw,1.9rem)] leading-tight text-balance">{t.editTitle}</h1>
-            {composer}
-            {footer}
-          </div>
-        ) : !chatting ? (
+        {!chatting ? (
           <div className="relative mx-auto flex min-h-[560px] max-w-4xl flex-col items-center justify-center px-5 py-16 text-center sm:px-10 sm:py-24">
             <p className="eyebrow text-clay-600">{t.eyebrow}</p>
             <h1 className="mt-6 font-serif text-[clamp(2.4rem,5vw,4.4rem)] leading-[1.12] text-balance [word-break:keep-all]">{t.title}</h1>
@@ -611,7 +626,7 @@ export function CopilotChat({
       {/* 12-01：翻到行程里了，底部一条输入条，随时能接着说（“第三天轻松一点”）；回复到了在上面出一张小卡片 */}
       {showDock && (
         // 手机上靠左（右下角留给“回到顶部”）；平板居中；宽屏和左边的行程一样宽、对齐，不挡右边的地图
-        <div className="theme-dark dock-in fixed right-[4.5rem] bottom-3 left-3 z-40 bg-transparent sm:right-auto sm:bottom-6 sm:left-1/2 sm:w-[min(40rem,calc(100vw-14rem))] sm:-translate-x-1/2 lg:left-[max(2.5rem,calc((100vw-1600px)/2+2.5rem))] lg:w-[calc((min(100vw,1600px)-8.5rem)*7/12)] lg:translate-x-0 print:hidden">
+        <div ref={dockRef} className="theme-dark dock-in fixed right-[4.5rem] bottom-3 left-3 z-40 bg-transparent sm:right-auto sm:bottom-6 sm:left-1/2 sm:w-[min(40rem,calc(100vw-14rem))] sm:-translate-x-1/2 lg:left-[max(2.5rem,calc((100vw-1600px)/2+2.5rem))] lg:w-[calc((min(100vw,1600px)-8.5rem)*7/12)] lg:translate-x-0 print:hidden">
           {noticeMessage && (
             <DockNotice
               message={noticeMessage}
