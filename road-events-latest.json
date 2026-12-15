@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-13",
+ "fetched": "2026-12-14",
  "parks": {
-  "yose": "2026-12-13",
-  "seki": "2026-12-13",
-  "crla": "2026-12-13",
-  "lavo": "2026-12-13",
-  "mora": "2026-12-13",
-  "grsm": "2026-12-13"
+  "yose": "2026-12-14",
+  "seki": "2026-12-14",
+  "crla": "2026-12-14",
+  "lavo": "2026-12-14",
+  "mora": "2026-12-14",
+  "grsm": "2026-12-14"
  },
  "closures": [
   {
@@ -360,13 +360,13 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-12-13#2026-12-13",
+   "key": "mora#Paradise Road#2026-12-13#2026-12-14",
    "park": "mora",
    "roadNames": [
     "Paradise Road"
    ],
    "from": "2026-12-13",
-   "until": "2026-12-13",
+   "until": "2026-12-14",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "incident",
