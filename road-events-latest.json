@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-14",
+ "fetched": "2026-12-15",
  "parks": {
-  "yose": "2026-12-14",
-  "seki": "2026-12-14",
-  "crla": "2026-12-14",
-  "lavo": "2026-12-14",
-  "mora": "2026-12-14",
-  "grsm": "2026-12-14"
+  "yose": "2026-12-15",
+  "seki": "2026-12-15",
+  "crla": "2026-12-15",
+  "lavo": "2026-12-15",
+  "mora": "2026-12-15",
+  "grsm": "2026-12-15"
  },
  "closures": [
   {
@@ -360,13 +360,13 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-12-13#2026-12-14",
+   "key": "mora#Paradise Road#2026-12-15#2026-12-16",
    "park": "mora",
    "roadNames": [
     "Paradise Road"
    ],
-   "from": "2026-12-13",
-   "until": "2026-12-14",
+   "from": "2026-12-15",
+   "until": "2026-12-16",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "incident",
@@ -534,7 +534,7 @@
    "roads": [
     "Paradise Road"
    ],
-   "from": "2026-12-13",
+   "from": "2026-12-15",
    "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
