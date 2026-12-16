@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-15",
+ "fetched": "2026-12-16",
  "parks": {
-  "yose": "2026-12-15",
-  "seki": "2026-12-15",
-  "crla": "2026-12-15",
-  "lavo": "2026-12-15",
-  "mora": "2026-12-15",
-  "grsm": "2026-12-15"
+  "yose": "2026-12-16",
+  "seki": "2026-12-16",
+  "crla": "2026-12-16",
+  "lavo": "2026-12-16",
+  "mora": "2026-12-16",
+  "grsm": "2026-12-16"
  },
  "closures": [
   {
@@ -280,6 +280,25 @@
    "segments": 14
   },
   {
+   "key": "grsm#Foothills Parkway West#2026-12-15#2026-12-16",
+   "park": "grsm",
+   "roadNames": [
+    "Foothills Parkway West"
+   ],
+   "from": "2026-12-15",
+   "until": "2026-12-16",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "New Section Foothills Parkway West from Mile Marker 17-31 is closed due to hazardous weather conditions and downed trees.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Foothills Parkway West"
+   ],
+   "segments": 2
+  },
+  {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
    "park": "lavo",
    "roadNames": [
@@ -360,22 +379,18 @@
    "segments": 58
   },
   {
-   "key": "mora#Paradise Road#2026-12-15#2026-12-16",
+   "key": "mora##2026-12-16#2026-12-16",
    "park": "mora",
-   "roadNames": [
-    "Paradise Road"
-   ],
-   "from": "2026-12-15",
+   "roadNames": [],
+   "from": "2026-12-16",
    "until": "2026-12-16",
    "untilVerified": false,
    "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The gate at Longmire to Paradise is closed to support public safety.",
+   "type": "work-zone",
+   "description": "The gate at Longmire to Paradise is closed to support public safety",
    "roads": [],
    "attractions": [],
-   "unmapped": [
-    "Paradise Road"
-   ],
+   "unmapped": [],
    "segments": 4
   },
   {
@@ -511,6 +526,14 @@
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
   },
   {
+   "park": "grsm",
+   "roads": [
+    "Foothills Parkway West"
+   ],
+   "from": "2026-12-15",
+   "description": "New Section Foothills Parkway West from Mile Marker 17-31 is closed due to hazardous weather conditions and downed trees."
+  },
+  {
    "park": "mora",
    "roads": [
     "Carbon River Entrance",
@@ -528,14 +551,6 @@
    ],
    "from": "2026-11-18",
    "description": "The following regular winter season road closures are in place: SR410, SR123, Westside, Paradise Valley, Ricksecker Point, Stevens Canyon, White River, & Sunrise Roads."
-  },
-  {
-   "park": "mora",
-   "roads": [
-    "Paradise Road"
-   ],
-   "from": "2026-12-15",
-   "description": "The gate at Longmire to Paradise is closed to support public safety."
   },
   {
    "park": "seki",
