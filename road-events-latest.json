@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-16",
+ "fetched": "2026-12-17",
  "parks": {
-  "yose": "2026-12-16",
-  "seki": "2026-12-16",
-  "crla": "2026-12-16",
-  "lavo": "2026-12-16",
-  "mora": "2026-12-16",
-  "grsm": "2026-12-16"
+  "yose": "2026-12-17",
+  "seki": "2026-12-17",
+  "crla": "2026-12-17",
+  "lavo": "2026-12-17",
+  "mora": "2026-12-17",
+  "grsm": "2026-12-17"
  },
  "closures": [
   {
@@ -280,25 +280,6 @@
    "segments": 14
   },
   {
-   "key": "grsm#Foothills Parkway West#2026-12-15#2026-12-16",
-   "park": "grsm",
-   "roadNames": [
-    "Foothills Parkway West"
-   ],
-   "from": "2026-12-15",
-   "until": "2026-12-16",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "New Section Foothills Parkway West from Mile Marker 17-31 is closed due to hazardous weather conditions and downed trees.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Foothills Parkway West"
-   ],
-   "segments": 2
-  },
-  {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
    "park": "lavo",
    "roadNames": [
@@ -377,21 +358,6 @@
     "White River Road"
    ],
    "segments": 58
-  },
-  {
-   "key": "mora##2026-12-16#2026-12-16",
-   "park": "mora",
-   "roadNames": [],
-   "from": "2026-12-16",
-   "until": "2026-12-16",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "work-zone",
-   "description": "The gate at Longmire to Paradise is closed to support public safety",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [],
-   "segments": 4
   },
   {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
@@ -524,14 +490,6 @@
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
-  },
-  {
-   "park": "grsm",
-   "roads": [
-    "Foothills Parkway West"
-   ],
-   "from": "2026-12-15",
-   "description": "New Section Foothills Parkway West from Mile Marker 17-31 is closed due to hazardous weather conditions and downed trees."
   },
   {
    "park": "mora",
