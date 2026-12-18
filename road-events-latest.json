@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-17",
+ "fetched": "2026-12-18",
  "parks": {
-  "yose": "2026-12-17",
-  "seki": "2026-12-17",
-  "crla": "2026-12-17",
-  "lavo": "2026-12-17",
-  "mora": "2026-12-17",
-  "grsm": "2026-12-17"
+  "yose": "2026-12-18",
+  "seki": "2026-12-18",
+  "crla": "2026-12-18",
+  "lavo": "2026-12-18",
+  "mora": "2026-12-18",
+  "grsm": "2026-12-18"
  },
  "closures": [
   {
@@ -280,6 +280,29 @@
    "segments": 14
   },
   {
+   "key": "grsm#Newfound Gap Road|Lakeview Drive|Tom Branch Road#2026-12-16#2026-12-18",
+   "park": "grsm",
+   "roadNames": [
+    "Newfound Gap Road",
+    "Lakeview Drive",
+    "Tom Branch Road"
+   ],
+   "from": "2026-12-16",
+   "until": "2026-12-18",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "U.S. Highway 441/Newfound Gap Road between Gatlinburg, Tennessee, and Cherokee, North Carolina is closed due to icy conditions. Lakeview Drive and Tom Branch Road are also closed.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Newfound Gap Road",
+    "Lakeview Drive",
+    "Tom Branch Road"
+   ],
+   "segments": 8
+  },
+  {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
    "park": "lavo",
    "roadNames": [
@@ -490,6 +513,16 @@
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
+  },
+  {
+   "park": "grsm",
+   "roads": [
+    "Newfound Gap Road",
+    "Lakeview Drive",
+    "Tom Branch Road"
+   ],
+   "from": "2026-12-16",
+   "description": "U.S. Highway 441/Newfound Gap Road between Gatlinburg, Tennessee, and Cherokee, North Carolina is closed due to icy conditions. Lakeview Drive and Tom Branch Road are also closed."
   },
   {
    "park": "mora",
