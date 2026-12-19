@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-18",
+ "fetched": "2026-12-19",
  "parks": {
-  "yose": "2026-12-18",
-  "seki": "2026-12-18",
-  "crla": "2026-12-18",
-  "lavo": "2026-12-18",
-  "mora": "2026-12-18",
-  "grsm": "2026-12-18"
+  "yose": "2026-12-19",
+  "seki": "2026-12-19",
+  "crla": "2026-12-19",
+  "lavo": "2026-12-19",
+  "mora": "2026-12-19",
+  "grsm": "2026-12-19"
  },
  "closures": [
   {
@@ -118,19 +118,17 @@
    ]
   },
   {
-   "alert": "road:seki#Panoramic Point Rd|Crescent Meadow Rd|Moro Rock Loop#2026-11-18#2027-05-26",
+   "alert": "road:seki#Panoramic Point Rd#2026-11-18#2027-05-26",
    "park": "seki",
    "attractions": [
-    "seki-panoramic-point",
-    "seki-moro-rock"
+    "seki-panoramic-point"
    ],
    "strict": [
-    "seki-panoramic-point",
-    "seki-moro-rock"
+    "seki-panoramic-point"
    ],
    "from": "2026-11-18",
    "reopen": null,
-   "title": "Panoramic Point Rd, Crescent Meadow Rd, Moro Rock Loop: closed (NPS road events)",
+   "title": "Panoramic Point Rd: closed (NPS road events)",
    "url": "https://www.nps.gov/seki/planyourvisit/conditions.htm",
    "evidence": "Re-opening dates are dependent on conditions.",
    "found_by": [
@@ -280,7 +278,7 @@
    "segments": 14
   },
   {
-   "key": "grsm#Newfound Gap Road|Lakeview Drive|Tom Branch Road#2026-12-16#2026-12-18",
+   "key": "grsm#Newfound Gap Road|Lakeview Drive|Tom Branch Road#2026-12-16#2026-12-19",
    "park": "grsm",
    "roadNames": [
     "Newfound Gap Road",
@@ -288,7 +286,7 @@
     "Tom Branch Road"
    ],
    "from": "2026-12-16",
-   "until": "2026-12-18",
+   "until": "2026-12-19",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "incident",
@@ -426,12 +424,10 @@
    "segments": 2
   },
   {
-   "key": "seki#Panoramic Point Rd|Crescent Meadow Rd|Moro Rock Loop#2026-11-18#2027-05-26",
+   "key": "seki#Panoramic Point Rd#2026-11-18#2027-05-26",
    "park": "seki",
    "roadNames": [
-    "Panoramic Point Rd",
-    "Crescent Meadow Rd",
-    "Moro Rock Loop"
+    "Panoramic Point Rd"
    ],
    "from": "2026-11-18",
    "until": "2027-05-26",
@@ -441,13 +437,10 @@
    "description": "Re-opening dates are dependent on conditions.",
    "roads": [],
    "attractions": [
-    "seki-panoramic-point",
-    "seki-moro-rock"
+    "seki-panoramic-point"
    ],
-   "unmapped": [
-    "Crescent Meadow Rd"
-   ],
-   "segments": 14
+   "unmapped": [],
+   "segments": 4
   },
   {
    "key": "yose#Tioga Road|Glacier Point Road#2026-11-12#2027-12-31",
@@ -550,14 +543,6 @@
    ],
    "from": "2026-10-28",
    "description": "Mineral King Road is closed for the winter season. It usually reopens in May on the Wednesday before Memorial Day."
-  },
-  {
-   "park": "seki",
-   "roads": [
-    "Crescent Meadow Rd"
-   ],
-   "from": "2026-11-18",
-   "description": "Re-opening dates are dependent on conditions."
   }
  ]
 }
