@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-19",
+ "fetched": "2026-12-20",
  "parks": {
-  "yose": "2026-12-19",
-  "seki": "2026-12-19",
-  "crla": "2026-12-19",
-  "lavo": "2026-12-19",
-  "mora": "2026-12-19",
-  "grsm": "2026-12-19"
+  "yose": "2026-12-20",
+  "seki": "2026-12-20",
+  "crla": "2026-12-20",
+  "lavo": "2026-12-20",
+  "mora": "2026-12-20",
+  "grsm": "2026-12-20"
  },
  "closures": [
   {
@@ -211,6 +211,25 @@
    "segments": 10
   },
   {
+   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-19#2026-12-22",
+   "park": "crla",
+   "roadNames": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-19",
+   "until": "2026-12-22",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "segments": 2
+  },
+  {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
    "park": "grsm",
    "roadNames": [
@@ -276,29 +295,6 @@
     "and Rich Mountain Road"
    ],
    "segments": 14
-  },
-  {
-   "key": "grsm#Newfound Gap Road|Lakeview Drive|Tom Branch Road#2026-12-16#2026-12-19",
-   "park": "grsm",
-   "roadNames": [
-    "Newfound Gap Road",
-    "Lakeview Drive",
-    "Tom Branch Road"
-   ],
-   "from": "2026-12-16",
-   "until": "2026-12-19",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "U.S. Highway 441/Newfound Gap Road between Gatlinburg, Tennessee, and Cherokee, North Carolina is closed due to icy conditions. Lakeview Drive and Tom Branch Road are also closed.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Newfound Gap Road",
-    "Lakeview Drive",
-    "Tom Branch Road"
-   ],
-   "segments": 8
   },
   {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
@@ -479,6 +475,14 @@
  ],
  "unmapped": [
   {
+   "park": "crla",
+   "roads": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-19",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
+  },
+  {
    "park": "grsm",
    "roads": [
     "Straight Fork and Balsam Mtn Road Closed"
@@ -506,16 +510,6 @@
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
-  },
-  {
-   "park": "grsm",
-   "roads": [
-    "Newfound Gap Road",
-    "Lakeview Drive",
-    "Tom Branch Road"
-   ],
-   "from": "2026-12-16",
-   "description": "U.S. Highway 441/Newfound Gap Road between Gatlinburg, Tennessee, and Cherokee, North Carolina is closed due to icy conditions. Lakeview Drive and Tom Branch Road are also closed."
   },
   {
    "park": "mora",
