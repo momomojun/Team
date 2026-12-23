@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-22",
+ "fetched": "2026-12-23",
  "parks": {
-  "yose": "2026-12-22",
-  "seki": "2026-12-22",
-  "crla": "2026-12-22",
-  "lavo": "2026-12-22",
-  "mora": "2026-12-22",
-  "grsm": "2026-12-22"
+  "yose": "2026-12-23",
+  "seki": "2026-12-23",
+  "crla": "2026-12-23",
+  "lavo": "2026-12-23",
+  "mora": "2026-12-23",
+  "grsm": "2026-12-23"
  },
  "closures": [
   {
@@ -211,25 +211,6 @@
    ],
    "unmapped": [],
    "segments": 10
-  },
-  {
-   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-19#2026-12-22",
-   "park": "crla",
-   "roadNames": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-19",
-   "until": "2026-12-22",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "segments": 2
   },
   {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
@@ -481,14 +462,6 @@
   }
  ],
  "unmapped": [
-  {
-   "park": "crla",
-   "roads": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-19",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
-  },
   {
    "park": "grsm",
    "roads": [
