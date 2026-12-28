@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-27",
+ "fetched": "2026-12-28",
  "parks": {
-  "yose": "2026-12-27",
-  "seki": "2026-12-27",
-  "crla": "2026-12-27",
-  "lavo": "2026-12-27",
-  "mora": "2026-12-27",
-  "grsm": "2026-12-27"
+  "yose": "2026-12-28",
+  "seki": "2026-12-28",
+  "crla": "2026-12-28",
+  "lavo": "2026-12-28",
+  "mora": "2026-12-28",
+  "grsm": "2026-12-28"
  },
  "closures": [
   {
@@ -358,6 +358,21 @@
     "White River Road"
    ],
    "segments": 58
+  },
+  {
+   "key": "mora##2026-12-28#2026-12-29",
+   "park": "mora",
+   "roadNames": [],
+   "from": "2026-12-28",
+   "until": "2026-12-29",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "work-zone",
+   "description": "The gate at Longmire to Paradise is closed to support public safety",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [],
+   "segments": 4
   },
   {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
