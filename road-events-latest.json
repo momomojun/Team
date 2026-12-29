@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-28",
+ "fetched": "2026-12-29",
  "parks": {
-  "yose": "2026-12-28",
-  "seki": "2026-12-28",
-  "crla": "2026-12-28",
-  "lavo": "2026-12-28",
-  "mora": "2026-12-28",
-  "grsm": "2026-12-28"
+  "yose": "2026-12-29",
+  "seki": "2026-12-29",
+  "crla": "2026-12-29",
+  "lavo": "2026-12-29",
+  "mora": "2026-12-29",
+  "grsm": "2026-12-29"
  },
  "closures": [
   {
@@ -360,11 +360,11 @@
    "segments": 58
   },
   {
-   "key": "mora##2026-12-28#2026-12-29",
+   "key": "mora##2026-12-29#2026-12-30",
    "park": "mora",
    "roadNames": [],
-   "from": "2026-12-28",
-   "until": "2026-12-29",
+   "from": "2026-12-29",
+   "until": "2026-12-30",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "work-zone",
@@ -440,6 +440,25 @@
     "Crescent Meadow Rd"
    ],
    "segments": 14
+  },
+  {
+   "key": "seki#Generals Highway#2026-12-29#2027-01-02",
+   "park": "seki",
+   "roadNames": [
+    "Generals Highway"
+   ],
+   "from": "2026-12-29",
+   "until": "2027-01-02",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "Due to heavy snow from winter storms, a portion of Generals Highway is temporarily closed. The General Sherman Tree, Giant Forest, Lodgepole area, and Wolverton Snowplay Area are only accessible from the park entrance near Three Rivers.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Generals Highway"
+   ],
+   "segments": 2
   },
   {
    "key": "yose#Tioga Road|Glacier Point Road#2026-11-12#2027-12-31",
@@ -540,6 +559,14 @@
    ],
    "from": "2026-11-18",
    "description": "Re-opening dates are dependent on conditions."
+  },
+  {
+   "park": "seki",
+   "roads": [
+    "Generals Highway"
+   ],
+   "from": "2026-12-29",
+   "description": "Due to heavy snow from winter storms, a portion of Generals Highway is temporarily closed. The General Sherman Tree, Giant Forest, Lodgepole area, and Wolverton Snowplay Area are only accessible from the park entrance near Three Rivers."
   }
  ]
 }
