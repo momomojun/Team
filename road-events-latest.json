@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-29",
+ "fetched": "2026-12-30",
  "parks": {
-  "yose": "2026-12-29",
-  "seki": "2026-12-29",
-  "crla": "2026-12-29",
-  "lavo": "2026-12-29",
-  "mora": "2026-12-29",
-  "grsm": "2026-12-29"
+  "yose": "2026-12-30",
+  "seki": "2026-12-30",
+  "crla": "2026-12-30",
+  "lavo": "2026-12-30",
+  "mora": "2026-12-30",
+  "grsm": "2026-12-30"
  },
  "closures": [
   {
@@ -213,6 +213,25 @@
    "segments": 10
   },
   {
+   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-29#2027-01-01",
+   "park": "crla",
+   "roadNames": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-29",
+   "until": "2027-01-01",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "segments": 2
+  },
+  {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
    "park": "grsm",
    "roadNames": [
@@ -278,6 +297,25 @@
     "and Rich Mountain Road"
    ],
    "segments": 14
+  },
+  {
+   "key": "grsm#Newfound Gap Road#2026-12-27#2026-12-31",
+   "park": "grsm",
+   "roadNames": [
+    "Newfound Gap Road"
+   ],
+   "from": "2026-12-27",
+   "until": "2026-12-31",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "US Hwy 441/Newfound Gap Road will be closed at 2000 hours/08:00 pm due to forecasted inclement weather creating hazardous roadway conditions.",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [
+    "Newfound Gap Road"
+   ],
+   "segments": 8
   },
   {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
@@ -492,10 +530,18 @@
     "yose-washburn-point"
    ],
    "unmapped": [],
-   "segments": 4
+   "segments": 6
   }
  ],
  "unmapped": [
+  {
+   "park": "crla",
+   "roads": [
+    "Munson Valley Road from Park Headquarters to Rim Village"
+   ],
+   "from": "2026-12-29",
+   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
+  },
   {
    "park": "grsm",
    "roads": [
@@ -524,6 +570,14 @@
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
+  },
+  {
+   "park": "grsm",
+   "roads": [
+    "Newfound Gap Road"
+   ],
+   "from": "2026-12-27",
+   "description": "US Hwy 441/Newfound Gap Road will be closed at 2000 hours/08:00 pm due to forecasted inclement weather creating hazardous roadway conditions."
   },
   {
    "park": "mora",

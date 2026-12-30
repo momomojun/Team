@@ -1034,6 +1034,21 @@
    "unpriced": 0,
    "list_cost": 0.0039401,
    "unlisted": 0
+  },
+  {
+   "day": "2026-12-30",
+   "source": "alerts",
+   "model": "gemini-3.5-flash-lite",
+   "provider": "gemini",
+   "calls": 12,
+   "prompt_tokens": 10335,
+   "output_tokens": 948,
+   "thinking_tokens": 0,
+   "estimated": 0,
+   "cost": 0.0,
+   "unpriced": 0,
+   "list_cost": 0.0054705000000000005,
+   "unlisted": 0
   }
  ],
  "limits": [
