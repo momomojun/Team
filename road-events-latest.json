@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-30",
+ "fetched": "2026-12-31",
  "parks": {
-  "yose": "2026-12-30",
-  "seki": "2026-12-30",
-  "crla": "2026-12-30",
-  "lavo": "2026-12-30",
-  "mora": "2026-12-30",
-  "grsm": "2026-12-30"
+  "yose": "2026-12-31",
+  "seki": "2026-12-31",
+  "crla": "2026-12-31",
+  "lavo": "2026-12-31",
+  "mora": "2026-12-31",
+  "grsm": "2026-12-31"
  },
  "closures": [
   {
@@ -299,25 +299,6 @@
    "segments": 14
   },
   {
-   "key": "grsm#Newfound Gap Road#2026-12-27#2026-12-31",
-   "park": "grsm",
-   "roadNames": [
-    "Newfound Gap Road"
-   ],
-   "from": "2026-12-27",
-   "until": "2026-12-31",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "US Hwy 441/Newfound Gap Road will be closed at 2000 hours/08:00 pm due to forecasted inclement weather creating hazardous roadway conditions.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Newfound Gap Road"
-   ],
-   "segments": 8
-  },
-  {
    "key": "lavo#Lassen National Park Highway#2026-10-30#2027-06-25",
    "park": "lavo",
    "roadNames": [
@@ -398,11 +379,11 @@
    "segments": 58
   },
   {
-   "key": "mora##2026-12-29#2026-12-30",
+   "key": "mora##2026-12-30#2026-12-31",
    "park": "mora",
    "roadNames": [],
-   "from": "2026-12-29",
-   "until": "2026-12-30",
+   "from": "2026-12-30",
+   "until": "2026-12-31",
    "untilVerified": false,
    "impact": "all-lanes-closed",
    "type": "work-zone",
@@ -496,7 +477,7 @@
    "unmapped": [
     "Generals Highway"
    ],
-   "segments": 2
+   "segments": 6
   },
   {
    "key": "yose#Tioga Road|Glacier Point Road#2026-11-12#2027-12-31",
@@ -570,14 +551,6 @@
    ],
    "from": "2026-10-31",
    "description": "Heintooga Ridge Road, Parson Branch Road, and Rich Mountain Road are closed for the season."
-  },
-  {
-   "park": "grsm",
-   "roads": [
-    "Newfound Gap Road"
-   ],
-   "from": "2026-12-27",
-   "description": "US Hwy 441/Newfound Gap Road will be closed at 2000 hours/08:00 pm due to forecasted inclement weather creating hazardous roadway conditions."
   },
   {
    "park": "mora",
