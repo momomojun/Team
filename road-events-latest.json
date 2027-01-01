@@ -1,12 +1,12 @@
 {
- "fetched": "2026-12-31",
+ "fetched": "2027-01-01",
  "parks": {
-  "yose": "2026-12-31",
-  "seki": "2026-12-31",
-  "crla": "2026-12-31",
-  "lavo": "2026-12-31",
-  "mora": "2026-12-31",
-  "grsm": "2026-12-31"
+  "yose": "2027-01-01",
+  "seki": "2027-01-01",
+  "crla": "2027-01-01",
+  "lavo": "2027-01-01",
+  "mora": "2027-01-01",
+  "grsm": "2027-01-01"
  },
  "closures": [
   {
@@ -251,25 +251,6 @@
    "segments": 4
   },
   {
-   "key": "grsm#Park Headquarters Road#2026-01-01#2026-12-31",
-   "park": "grsm",
-   "roadNames": [
-    "Park Headquarters Road"
-   ],
-   "from": "2026-01-01",
-   "until": "2026-12-31",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "work-zone",
-   "description": "Park Headquarters Road is closed due to rehabilitation work on the Sugarlands water and wastewater systems.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Park Headquarters Road"
-   ],
-   "segments": 1
-  },
-  {
    "key": "grsm#Kuwohi Road|Roaring Fork Motor Nature Trail|Little Greenbrier Schoolhouse Road|Heintooga Ridge Road|Parson Branch Road|and Rich Mountain Road#2026-10-31#2027-05-01",
    "park": "grsm",
    "roadNames": [
@@ -377,21 +358,6 @@
     "White River Road"
    ],
    "segments": 58
-  },
-  {
-   "key": "mora##2026-12-30#2026-12-31",
-   "park": "mora",
-   "roadNames": [],
-   "from": "2026-12-30",
-   "until": "2026-12-31",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "work-zone",
-   "description": "The gate at Longmire to Paradise is closed to support public safety",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [],
-   "segments": 4
   },
   {
    "key": "seki#Mineral King Rd#2026-10-28#2027-05-26",
@@ -530,14 +496,6 @@
    ],
    "from": "2025-05-13",
    "description": "Straight Fork and Balsam Mtn Road closed."
-  },
-  {
-   "park": "grsm",
-   "roads": [
-    "Park Headquarters Road"
-   ],
-   "from": "2026-01-01",
-   "description": "Park Headquarters Road is closed due to rehabilitation work on the Sugarlands water and wastewater systems."
   },
   {
    "park": "grsm",
