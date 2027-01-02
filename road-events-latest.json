@@ -1,12 +1,12 @@
 {
- "fetched": "2027-01-01",
+ "fetched": "2027-01-02",
  "parks": {
-  "yose": "2027-01-01",
-  "seki": "2027-01-01",
-  "crla": "2027-01-01",
-  "lavo": "2027-01-01",
-  "mora": "2027-01-01",
-  "grsm": "2027-01-01"
+  "yose": "2027-01-02",
+  "seki": "2027-01-02",
+  "crla": "2027-01-02",
+  "lavo": "2027-01-02",
+  "mora": "2027-01-02",
+  "grsm": "2027-01-02"
  },
  "closures": [
   {
@@ -213,25 +213,6 @@
    "segments": 10
   },
   {
-   "key": "crla#Munson Valley Road from Park Headquarters to Rim Village#2026-12-29#2027-01-01",
-   "park": "crla",
-   "roadNames": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-29",
-   "until": "2027-01-01",
-   "untilVerified": false,
-   "impact": "all-lanes-closed",
-   "type": "incident",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather.",
-   "roads": [],
-   "attractions": [],
-   "unmapped": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "segments": 2
-  },
-  {
    "key": "grsm#Straight Fork and Balsam Mtn Road Closed#2025-05-13#",
    "park": "grsm",
    "roadNames": [
@@ -302,6 +283,21 @@
    ],
    "unmapped": [],
    "segments": 24
+  },
+  {
+   "key": "lavo##2027-01-01#2027-01-04",
+   "park": "lavo",
+   "roadNames": [],
+   "from": "2027-01-01",
+   "until": "2027-01-04",
+   "untilVerified": false,
+   "impact": "all-lanes-closed",
+   "type": "incident",
+   "description": "",
+   "roads": [],
+   "attractions": [],
+   "unmapped": [],
+   "segments": 4
   },
   {
    "key": "mora#Carbon River Entrance|Mowich Lake Road#2026-11-01#2027-10-31",
@@ -481,14 +477,6 @@
   }
  ],
  "unmapped": [
-  {
-   "park": "crla",
-   "roads": [
-    "Munson Valley Road from Park Headquarters to Rim Village"
-   ],
-   "from": "2026-12-29",
-   "description": "The road from Park Headquarters to Rim Village is temporarily CLOSED due to weather."
-  },
   {
    "park": "grsm",
    "roads": [
